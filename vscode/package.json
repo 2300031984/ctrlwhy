@@ -1,0 +1,158 @@
+{
+  "name": "aveth-code",
+  "displayName": "Ctrl+Why: why is this code here?",
+  "description": "Ctrl+Z undoes. Ctrl+Y redoes. Ctrl+Why tells you why. The decision behind every line, in your team's exact words from git history and pull requests, and a check that stops you or your coding agent from undoing it. Local, free, no API key.",
+  "version": "0.4.0",
+  "publisher": "AvethAI",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/DhanushKenkiri/ctrlwhy.git"
+  },
+  "bugs": {
+    "url": "https://github.com/DhanushKenkiri/ctrlwhy/issues"
+  },
+  "homepage": "https://ctrlwhy.web.app",
+  "icon": "media/icon.png",
+  "pricing": "Free",
+  "galleryBanner": {
+    "color": "#111216",
+    "theme": "dark"
+  },
+  "engines": {
+    "vscode": "^1.101.0"
+  },
+  "categories": [
+    "AI",
+    "Chat",
+    "Other"
+  ],
+  "keywords": [
+    "why",
+    "git blame",
+    "blame",
+    "history",
+    "decisions",
+    "pull requests",
+    "code review",
+    "mcp",
+    "copilot",
+    "cursor",
+    "codex",
+    "agents"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished",
+    "workspaceContains:.git"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "ctrlwhy",
+          "title": "Ctrl+Why",
+          "icon": "media/ctrlwhy.svg"
+        }
+      ]
+    },
+    "views": {
+      "ctrlwhy": [
+        {
+          "type": "webview",
+          "id": "ctrlwhy.panel",
+          "name": "Why"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "ctrlwhy.why",
+        "title": "Why is this line here?",
+        "category": "Ctrl+Why"
+      },
+      {
+        "command": "ctrlwhy.search",
+        "title": "Ask the history",
+        "category": "Ctrl+Why"
+      },
+      {
+        "command": "ctrlwhy.check",
+        "title": "Check my changes against decisions and rules",
+        "category": "Ctrl+Why"
+      },
+      {
+        "command": "ctrlwhy.rules",
+        "title": "Review learned rules",
+        "category": "Ctrl+Why"
+      },
+      {
+        "command": "ctrlwhy.sync",
+        "title": "Sync history",
+        "category": "Ctrl+Why"
+      },
+      {
+        "command": "ctrlwhy.connectAgent",
+        "title": "Connect your coding agent",
+        "category": "Ctrl+Why"
+      },
+      {
+        "command": "ctrlwhy.agentsFile",
+        "title": "Add instructions for coding agents to AGENTS.md",
+        "category": "Ctrl+Why"
+      },
+      {
+        "command": "ctrlwhy.signInGitHub",
+        "title": "Sign in to GitHub (read pull requests and reviews)",
+        "category": "Ctrl+Why"
+      },
+      {
+        "command": "ctrlwhy.openApp",
+        "title": "Open in the browser",
+        "category": "Ctrl+Why"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "ctrlwhy.why",
+          "group": "navigation@90",
+          "when": "resourceScheme == file"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "ctrlwhy.why",
+        "key": "ctrl+alt+w",
+        "mac": "cmd+alt+w",
+        "when": "editorTextFocus"
+      }
+    ],
+    "configuration": {
+      "title": "Ctrl+Why",
+      "properties": {
+        "ctrlwhy.currentLine": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the decision behind the current line at the end of the line."
+        },
+        "ctrlwhy.github": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "off"
+          ],
+          "default": "auto",
+          "description": "Read pull requests, reviews and linked issues from GitHub (read-only, with your GitHub sign-in)."
+        }
+      }
+    },
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "ctrlwhy.mcp",
+        "label": "Ctrl+Why: repository memory"
+      }
+    ]
+  }
+}

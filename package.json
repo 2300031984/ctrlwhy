@@ -1,0 +1,77 @@
+{
+  "name": "ctrlwhy",
+  "version": "0.4.0",
+  "description": "Why is this code here? The decision behind any line, in your team's exact words from git history and pull requests. CLI, MCP server and Node API. Local, no API key.",
+  "keywords": [
+    "git",
+    "git-blame",
+    "git-history",
+    "code-review",
+    "decisions",
+    "adr",
+    "pull-requests",
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "ai-agents",
+    "coding-agent",
+    "cursor",
+    "copilot",
+    "codex",
+    "cli",
+    "developer-tools",
+    "github"
+  ],
+  "author": "Aveth AI Private Limited",
+  "license": "MIT",
+  "homepage": "https://ctrlwhy.web.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DhanushKenkiri/ctrlwhy.git"
+  },
+  "bugs": {
+    "url": "https://github.com/DhanushKenkiri/ctrlwhy/issues"
+  },
+  "mcpName": "io.github.DhanushKenkiri/ctrlwhy",
+  "bin": {
+    "ctrlwhy": "dist/cli.js"
+  },
+  "main": "dist/lib.js",
+  "types": "dist/types/lib.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/lib.d.ts",
+      "default": "./dist/lib.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/cli.js",
+    "dist/lib.js",
+    "dist/types",
+    "skill/ctrlwhy/SKILL.md",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "node --test test/core.test.mjs test/integration.test.mjs",
+    "test:package": "node test/package.mjs",
+    "test:vscode": "node test/vscode/run.mjs",
+    "prepublishOnly": "npm run build && npm test && npm run test:package"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@types/node": "^22.20.7",
+    "@types/vscode": "1.101",
+    "@vscode/test-electron": "^2.5.2",
+    "@vscode/vsce": "^3.9.2",
+    "esbuild": "^0.24.2",
+    "typescript": "^5.9.3"
+  }
+}

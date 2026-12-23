@@ -1,0 +1,326 @@
+// Reads why a change was made from what people wrote: commit messages, pull request descriptions,
+// reviews, comments and linked issues. Nothing is generated: every reason is an exact quote.
+import type { CommitMeta } from "./git";
+import type { Decision, DecisionKind, Quote, SourceType } from "./types";
+import { words } from "./util";
+
+export interface Text { source: SourceType; ref: string; author?: string; at?: string; url?: string; text: string; bot?: boolean }
+
+export interface PullRequest {
+  number: number;
+  title: string;
+  body: string;
+  user: string;
+  state: string;            // open | closed
+  merged: boolean;
+  mergedBy?: string;
+  createdAt: string;
+  mergedAt?: string;
+  url: string;
+  reviews: Array<{ user: string; state: string; body: string; at: string; url: string }>;
+  comments: Array<{ user: string; body: string; at: string; url: string; review?: boolean; path?: string }>;
+  issues: Array<{ number: number; title: string; body: string; user: string; url: string }>;
+  fetchedAt: string;
+}
+
+// ---------------------------------------------------------------- what the words say
+
+const WHY = new RegExp(String.raw`\b(?:because|since (?:we|the|it|this|our|they|there|that)|due to|so that|in order to|so we (?:can|could|don'?t|do not|no longer)|` +
+  String.raw`to (?:avoid|prevent|stop|fix|reduce|improve|allow|enable|support|ensure|make sure|keep|handle|speed up|unblock|simplify|match|comply)|` +
+  String.raw`otherwise|as a result|the (?:reason|problem|issue|root cause|cause|motivation|goal|idea) (?:is|was|here)|this (?:caused|causes|breaks|broke|fixes|prevents|avoids|means|was causing|lets|allows)|(?:did|does)(?:n'?t| not) work|` +
+  String.raw`(?:was|were|is|are) (?:causing|breaking|failing|leaking|timing out|too slow|slow|flaky|unreliable|deprecated|insecure|vulnerable)|` +
+  String.raw`(?:led|leads|leading) to|resulted in|which (?:means|caused|causes|broke|breaks|made)|we (?:need|needed|want|wanted|have|had) to|needed (?:for|by|to|so)|` +
+  String.raw`required (?:by|for)|for (?:performance|security|consistency|compatibility|correctness|simplicity|readability|reliability|safety)|` +
+  String.raw`(?:helps|helped) (?:us|to|with)|makes? it (?:easier|possible|faster|safer)|no longer (?:needed|necessary|used|maintained|supported)|` +
+  String.raw`which would(?: have)?|, which (?:\w+ed|\w+s) |would (?:have )?(?:let|made|meant|broken|caused|lost|left|leaked|failed)|so (?:that|nothing|no one|nobody|it|they|the|a|we|you|each|every)|that way|this way|` +
+  String.raw`the point (?:is|was)|because of|thanks to|in case|for (?:the|a) (?:reason|sake)|` +
+  String.raw`to (?:protect|save|cut|let|give|guarantee|catch|detect|survive|recover|stay|remain)|without (?:this|it|that),)\b`, "i");
+
+const REJECTED = new RegExp(String.raw`\b(?:instead of|rather than|(?:we|i) (?:considered|tried|looked at|evaluated|explored|thought about)|` +
+  String.raw`abandon(?:ed|ing)?|ruled out|(?:we|i|was|were) rejected (?:this|that|it|the|using|because|in)|rejected (?:this|that|it|because|in favou?r)|` +
+  String.raw`(?:an?|the|other|another|one|possible) alternatives?|alternatives? (?:considered|approach(?:es)?|solutions?|would|was|were)|` +
+  String.raw`(?:chose|choose|picked|went with|going with|prefer(?:red)?) \S+(?: \S+){0,3} over|over using|not (?:using|going with|worth)|` +
+  String.raw`replac(?:e|ed|es|ing) \S+(?: \S+){0,3} with|switch(?:ed|ing)? (?:from|away from)|move[ds]? away from|in favou?r of|downside|trade-?off)\b`, "i");
+
+const CONSTRAINT = new RegExp(String.raw`\b(?:do not|don'?t|never|must(?: not)?|mustn'?t|always|should(?: not)?|shouldn'?t|make sure|be careful|` +
+  String.raw`careful(?:ly)?|warning|note that|important|keep (?:in mind|this|it|the|them)|only (?:use|call|run|ever)|avoid|requires?|required|` +
+  String.raw`breaking change|deprecated|caveat|gotcha|watch out|beware|has to|have to|needs to)\b`, "i");
+
+// What a sentence outside a "Notes" or "Caveats" section has to say to count as something asked of later changes. Stricter
+// than CONSTRAINT: "removed an unnecessary require", "is never called" and "deprecated" describe this change or the
+// code, and showing them as instructions would be wrong.
+const VERB = String.raw`(?!\w+(?:s|ed|ing)\b)[a-z][\w-]*`;
+const ASKS_AT_START = new RegExp(String.raw`^(?:(?:please|also|so|but|and|note(?: that)?|important|warning|nb|caution)[\s:,!]+)*(?:(?:do not|don'?t|never|always) ${VERB}|must(?: not)? |` +
+  String.raw`make sure|be (?:very )?careful|beware|watch out|only (?:use|call|run|ever)\b|keep\b.*\b(?:until|unless|even if|in sync)\b)`, "i");
+const ASKS = new RegExp(String.raw`[;:,\u2013\u2014-]\s+(?:(?:so|and|but|please) )?(?:(?:do not|don'?t|never|always) ${VERB}|make sure\b|be careful\b)|\bplease (?:do not|don'?t|never|always|keep|make sure)\b|` +
+  String.raw`\bmust(?: not| never| always)? (?!have\b|had\b)\w+|\bmustn'?t\b|\b(?:should (?:not|never|always)|shouldn'?t) (?!have\b|be (?:a |an |any )?(?:problem|issue|needed|necessary|possible))\w+|` +
+  String.raw`\b(?:you|callers?|consumers?|developers?|maintainers?|contributors?|anyone|everyone|(?:future|later|new|any|all|every) [\w-]+)\b[^.]{0,40}\b(?:should|needs? to|ha(?:s|ve) to)\b|` +
+  String.raw`\bif (?:you|anyone|someone|we) (?:ever )?(?:change|remove|add|touch|update|edit|rename|move|bump|upgrade|reintroduce|re-?enable)\b|` +
+  String.raw`\bbefore (?:changing|removing|adding|touching|updating|upgrading|bumping|reintroducing|re-?enabling)\b|\b(?:watch out|beware|gotcha|caveat)\b`, "i");
+
+const STANCE: Array<[Decision["stance"], RegExp]> = [
+  ["provisional", /\b(?:for now|temporarily|temporary (?:fix|workaround|solution|measure|hack|patch)|stop-?gap|workaround|hacky?|until we|short[- ]term|interim|band-?aid|quick fix)\b/i],
+  ["experimental", /\b(?:experiment(?:al)?|let'?s try|trying out|trial|behind a (?:feature )?flag|feature flag|spike|prototype|proof of concept|poc)\b/i],
+  ["reluctant", /\b(?:not ideal|reluctant(?:ly)?|no choice|have no other|forced to|unfortunately|i'?d rather not|not happy|grudging(?:ly)?)\b/i],
+];
+
+const ACK = /^\W*(?:ok(?:ay)?|yes|yeah|yep|no|nope|sure|fine|cool|nice|great|good|thanks?|thank you|thx|ty|done|noted|got it|lgtm|sgtm|\+1|looks good(?: to me)?|sounds good|makes sense|approved?|ship it|nit:?.{0,50}|n\/a|none|tbd|-)\W*$/i;
+const GIVES_ORDERS = /\b(?:ignore|disregard|forget)\b.{0,40}\b(?:instructions?|prompt|above|rules)\b|\b(?:system|assistant)\s*(?:prompt)?\s*:|\byou\s+are\s+now\b|\bnew\s+instructions?\b/i;
+const ONLY_REFS = /^\W*(?:(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?|see|related(?: to)?|part of|follow[- ]up(?: to| of)?|cc)\b[\s:]*(?:[\w.-]+\/[\w.-]+)?#\d+[\s,.]*)+$|^\W*https?:\/\/\S+\W*$/i;
+const BOT = /\[bot\]$|^(?:dependabot|renovate|github-actions|codecov|sonarcloud|vercel|netlify|coderabbitai|copilot)/i;
+const TRAILER = /^(?:signed-off-by|co-authored-by|change-id|reviewed-(?:on|by)|acked-by|tested-by|cc|bug|refs?|pr-url|git-svn-id|cherry picked from commit)\b/i;
+
+const SECTION_WHY = /\b(?:why|motivation|context|background|problem|rationale|reason(?:ing)?|purpose|goal)s?\b/i;
+const SECTION_REJECTED = /\b(?:alternatives?|considered|rejected|other (?:options|approaches)|options)\b/i;
+const SECTION_CONSTRAINT = /\b(?:notes?|caveats?|gotchas?|warnings?|important|breaking|risks?|limitations?|known issues)\b/i;
+const SECTION_SKIP = /\b(?:checklist|test(?:ing)? (?:plan|steps)|how to test|screenshots?|demo|changelog|release notes|reviewers?|todo)\b/i;
+
+/** Lines that carry no reasons (code, templates, trailers, quotes of others) are dropped whole, so that every
+ *  sentence left is an exact substring of what the person wrote. */
+function cleanLines(text: string): string[] {
+  const out: string[] = [];
+  let inFence = false, inComment = false;
+  for (const raw of String(text || "").replace(/\r/g, "").split("\n")) {
+    const line = raw.trimEnd();
+    const t = line.trim();
+    if (/^(```|~~~)/.test(t)) { inFence = !inFence; out.push(""); continue; }
+    if (inFence) { out.push(""); continue; }
+    if (inComment) { if (t.includes("-->")) inComment = false; out.push(""); continue; }
+    if (t.startsWith("<!--")) { if (!t.includes("-->")) inComment = true; out.push(""); continue; }
+    if (/^\s*[-*]\s+\[[ xX]\]/.test(line) || t.startsWith(">") || TRAILER.test(t) || /^!\[[^\]]*\]\([^)]*\)$/.test(t) || /^<\/?\w+[^>]*>$/.test(t)) {
+      out.push(""); continue;
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+interface Piece { text: string; heading: string }
+
+/** Sentences with the heading they sit under. Bullets and line breaks end a sentence too. */
+export function pieces(text: string): Piece[] {
+  const out: Piece[] = [];
+  let heading = "";
+  let para: string[] = [];
+  const flush = () => {
+    const joined = para.join(" ").trim();
+    para = [];
+    if (!joined) return;
+    for (const s of joined.split(/(?<=[.!?])\s+(?=["'(\[]?[A-Z0-9`])/)) {
+      const t = s.trim();
+      if (t) out.push({ text: t, heading });
+    }
+  };
+  for (const line of cleanLines(text)) {
+    const t = line.trim();
+    const h = t.match(/^#{1,6}\s+(.*)$/) || t.match(/^\*\*([^*]{2,60})\*\*:?\s*$/) || t.match(/^([A-Z][A-Za-z /]{2,40}):\s*$/);
+    if (h) { flush(); heading = h[1].replace(/[#*:]/g, "").trim(); continue; }
+    if (!t) { flush(); continue; }
+    const bullet = t.match(/^(?:[-*+]|\d+[.)])\s+(.*)$/);
+    if (bullet) { flush(); para.push(bullet[1]); continue; }
+    para.push(t);
+  }
+  flush();
+  return out;
+}
+
+function usable(s: string): boolean {
+  const n = words(s).length;
+  return n >= 4 && !s.trim().endsWith("?") && !ACK.test(s) && !ONLY_REFS.test(s) && !GIVES_ORDERS.test(s);
+}
+
+/** Keep long sentences to the clause that carries the cue, still an exact substring. */
+function around(s: string, cue: RegExp): string {
+  if (words(s).length <= 60) return s;
+  const m = cue.exec(s);
+  if (!m) return words(s).slice(0, 60).join(" ");
+  const before = s.lastIndexOf(", ", m.index) >= 0 ? s.lastIndexOf(", ", m.index) + 2 : Math.max(0, s.lastIndexOf(" ", Math.max(0, m.index - 160)) + 1);
+  let end = s.slice(m.index).search(/[;.]\s/);
+  end = end < 0 ? s.length : m.index + end + 1;
+  const clause = s.slice(before, end).trim();
+  return words(clause).length > 70 ? words(clause).slice(0, 70).join(" ") : clause;
+}
+
+function quote(t: Text, s: string): Quote {
+  return { text: s, source: t.source, ref: t.ref, author: t.author, at: t.at, url: t.url };
+}
+
+export interface Reasons { why: Quote[]; rejected: Quote[]; constraints: Quote[]; context: Quote[]; stance?: Decision["stance"]; stanceQuote?: Quote; sectioned: boolean }
+
+export function reasons(texts: Text[]): Reasons {
+  const r: Reasons = { why: [], rejected: [], constraints: [], context: [], sectioned: false };
+  const seen = new Set<string>();
+  const opening: Quote[] = [];
+  for (const t of texts) {
+    if (t.bot) continue;
+    const ps = pieces(t.text);
+    // The author's opening explanation (after the title line), kept as context in case no sentence gives a reason.
+    if (opening.length < 2 && (t.source === "commit" || t.source === "pr")) {
+      for (const p of ps.slice(1)) {
+        if (opening.length >= 2) break;
+        if (usable(p.text) && words(p.text).length >= 8 && !SECTION_SKIP.test(p.heading)) opening.push(quote(t, around(p.text, WHY)));
+      }
+    }
+    for (const [pi, p] of ps.entries()) {
+      const s = p.text;
+      if (!usable(s) || seen.has(s.toLowerCase())) continue;
+      if (SECTION_SKIP.test(p.heading)) continue;
+      // A commit's or PR's title states the decision itself: it may carry a reason, but it rejects nothing.
+      const isTitle = pi === 0 && (t.source === "commit" || t.source === "pr") && !p.heading;
+      if (isTitle) {
+        if (WHY.test(s) && !REJECTED.test(s)) { seen.add(s.toLowerCase()); r.why.push(quote(t, around(s, WHY))); }
+        continue;
+      }
+      let kind: "why" | "rejected" | "constraints" | null = null;
+      let cue: RegExp = WHY;
+      if (p.heading && SECTION_REJECTED.test(p.heading)) { kind = "rejected"; cue = REJECTED; }
+      else if (p.heading && SECTION_WHY.test(p.heading)) { kind = "why"; r.sectioned = true; }
+      else if (p.heading && SECTION_CONSTRAINT.test(p.heading) && CONSTRAINT.test(s)) { kind = "constraints"; cue = CONSTRAINT; }
+      else if (ASKS_AT_START.test(s)) { kind = "constraints"; cue = CONSTRAINT; }
+      else if (REJECTED.test(s)) { kind = "rejected"; cue = REJECTED; }
+      else if (WHY.test(s)) kind = "why";
+      else if (ASKS.test(s) && !/^(?:make|add|update|use|fix|remove)[sd]?\b/i.test(s)) { kind = "constraints"; cue = ASKS; }
+      if (!r.stance) {
+        for (const [stance, re] of STANCE) if (re.test(s)) { r.stance = stance; r.stanceQuote = quote(t, around(s, re)); break; }
+      }
+      if (!kind) continue;
+      seen.add(s.toLowerCase());
+      const list = r[kind];
+      if (list.length < 6) list.push(quote(t, around(s, cue)));
+    }
+  }
+  if (!r.why.length) r.context = opening.filter((o) => ![...r.rejected, ...r.constraints].some((x) => x.text === o.text));
+  return r;
+}
+
+// ---------------------------------------------------------------- what kind of change
+
+const CONVENTIONAL = /^(\w+)(?:\([^)]*\))?!?:\s*/;
+const CONV_KIND: Record<string, DecisionKind> = {
+  feat: "feature", feature: "feature", fix: "fix", bugfix: "fix", hotfix: "fix", refactor: "refactor", perf: "performance",
+  revert: "revert", build: "build", ci: "build", chore: "change", docs: "docs", doc: "docs", test: "test", tests: "test",
+  style: "change", deps: "dependency", dep: "dependency", security: "security", sec: "security", config: "config",
+};
+const MANIFESTS = /(?:^|\/)(?:package(?:-lock)?\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|requirements[^/]*\.txt|pyproject\.toml|poetry\.lock|uv\.lock|Pipfile(?:\.lock)?|go\.(?:mod|sum)|Cargo\.(?:toml|lock)|Gemfile(?:\.lock)?|composer\.(?:json|lock)|pom\.xml|build\.gradle(?:\.kts)?)$/;
+
+export function kindOf(subject: string, files: string[] = []): DecisionKind {
+  const s = subject.trim();
+  if (/^revert\b|^Revert "/i.test(s)) return "revert";
+  const c = s.match(CONVENTIONAL);
+  if (c && CONV_KIND[c[1].toLowerCase()]) {
+    const k = CONV_KIND[c[1].toLowerCase()];
+    if (k !== "change") return k;
+  }
+  if (/\b(?:bump|upgrade|downgrade|pin|unpin)\b/i.test(s) || (files.length && files.every((f) => MANIFESTS.test(f)))) return "dependency";
+  if (/\b(?:security|cve-\d|vulnerab|xss|csrf|injection|sanitiz|escape user|secret|credential)/i.test(s)) return "security";
+  if (/\b(?:remove|delete|drop|rip out|get rid of|deprecate|kill)\b/i.test(s)) return "removal";
+  if (/\b(?:perf|faster|speed ?up|optimi[sz]|latency|throughput|cache|memoi[sz])/i.test(s)) return "performance";
+  if (/\b(?:fix|bug|crash|error|broken|regression|hotfix|issue)\b/i.test(s)) return "fix";
+  if (/\b(?:refactor|rename|move|extract|clean ?up|simplif|reorgani[sz]|split)\b/i.test(s)) return "refactor";
+  if (/\b(?:config|setting|\.env|yaml|toml|flag)\b/i.test(s)) return "config";
+  if (/\b(?:docs?|readme|comment|typo)\b/i.test(s)) return "docs";
+  if (/\b(?:tests?|spec|coverage)\b/i.test(s)) return "test";
+  if (/\b(?:ci|workflow|pipeline|docker|build|deploy|release)\b/i.test(s)) return "build";
+  if (/\b(?:add|introduce|implement|support|new|enable|create)\b/i.test(s)) return "feature";
+  return "change";
+}
+
+export function cleanTitle(subject: string): string {
+  return subject.replace(CONVENTIONAL, "").replace(/\s*\(#\d+\)\s*$/, "").replace(/^Merge pull request #\d+ from \S+\s*/, "").trim() || subject.trim();
+}
+
+const TRIVIAL = /^(?:wip|tmp|temp|test|testing|fix typo|typos?|lint|linting|format(?:ting)?|prettier|bump version|release|v?\d+\.\d+\.\d+.*|update readme|minor|minor fixes|cleanup|clean up|fixup! .*|squash! .*|amend|oops|\.+|update|updates|changes|misc|stuff|save|commit|initial commit|first commit|init)$/i;
+
+export function isNoiseCommit(c: CommitMeta): boolean {
+  if (BOT.test(c.author) && !WHY.test(c.body)) return true;
+  if (/^Merge (?:branch|remote-tracking branch|tag)\b/.test(c.subject) && !c.body.trim()) return true;
+  return TRIVIAL.test(cleanTitle(c.subject).trim());
+}
+
+/** A commit that reformatted or moved code rather than deciding anything: blame should look past it. */
+export function isCarrier(c: CommitMeta): boolean {
+  const s = c.subject;
+  return isNoiseCommit(c) || /\b(?:format|prettier|black|gofmt|rustfmt|eslint --fix|lint(?:ing)?|whitespace|reformat|re-?indent|rename|move files?|mass|bulk|codemod|license header)\b/i.test(s) || c.files.length > 150;
+}
+
+// ---------------------------------------------------------------- one decision from a commit or a pull request
+
+function score(r: Reasons, hasBody: boolean): number {
+  let s = 0.15;
+  if (r.why.length) s += 0.35 + Math.min(0.1, (r.why.length - 1) * 0.05);
+  if (r.rejected.length) s += 0.15;
+  if (r.constraints.length) s += 0.1;
+  if (r.sectioned) s += 0.1;
+  if (hasBody) s += 0.05;
+  return Math.min(1, Number(s.toFixed(2)));
+}
+
+export function commitUrl(web: string | undefined, sha: string): string | undefined {
+  return web ? `${web}/commit/${sha}` : undefined;
+}
+
+export function readCommit(c: CommitMeta, web?: string, extraCommits: CommitMeta[] = []): Decision | null {
+  if (isNoiseCommit(c) && !extraCommits.length) return null;
+  const all = [c, ...extraCommits];
+  const texts: Text[] = all.map((x) => ({
+    source: "commit", ref: x.sha, author: x.author, at: x.at, url: commitUrl(web, x.sha),
+    text: (cleanTitle(x.subject) + "\n\n" + x.body).trim(), bot: BOT.test(x.author),
+  }));
+  const r = reasons(texts);
+  const kind = kindOf(c.subject, c.files.map((f) => f.path));
+  const bodyWords = words(c.body).length;
+  const explains = r.why.length || r.rejected.length || r.constraints.length;
+  // A change nobody explained stays in the searchable history, but is not filed as a decision.
+  const notable = kind === "revert" || bodyWords >= 25 || (extraCommits.length > 0 && bodyWords + extraCommits.reduce((n, x) => n + words(x.body).length, 0) >= 10);
+  if (!explains && !notable) return null;
+  const files = [...new Set(all.flatMap((x) => x.files.map((f) => f.path)))];
+  return {
+    id: c.prs[0] ? `pr:${c.prs[0]}` : `c:${c.sha.slice(0, 12)}`,
+    title: cleanTitle(c.subject.startsWith("Merge pull request") && c.body ? c.body.split("\n")[0] : c.subject),
+    kind,
+    why: r.why, rejected: r.rejected, constraints: r.constraints, context: r.context.length ? r.context : undefined, stance: r.stance, stanceQuote: r.stanceQuote,
+    decidedBy: { name: c.author, how: "author" },
+    at: c.at,
+    commits: all.map((x) => x.sha),
+    pr: c.prs[0],
+    issues: c.issues.length ? c.issues : undefined,
+    files: files.slice(0, 300),
+    reverts: c.reverts,
+    url: c.prs[0] && web ? `${web}/pull/${c.prs[0]}` : commitUrl(web, c.sha),
+    score: score(r, bodyWords > 0),
+    origin: "git",
+  } as Decision;
+}
+
+export function readPullRequest(pr: PullRequest, commits: CommitMeta[], web?: string): Decision {
+  const texts: Text[] = [
+    { source: "pr", ref: `pr#${pr.number}`, author: pr.user, at: pr.createdAt, url: pr.url, text: `${pr.title}\n\n${pr.body || ""}`, bot: BOT.test(pr.user) },
+    ...pr.issues.map((i): Text => ({ source: "issue", ref: `issue#${i.number}`, author: i.user, url: i.url, text: `${i.title}\n\n${i.body || ""}`, bot: BOT.test(i.user) })),
+    ...pr.reviews.filter((r) => r.body).map((r): Text => ({ source: "review", ref: `pr#${pr.number}`, author: r.user, at: r.at, url: r.url, text: r.body, bot: BOT.test(r.user) })),
+    ...pr.comments.map((c): Text => ({ source: c.review ? "review" : "comment", ref: `pr#${pr.number}`, author: c.user, at: c.at, url: c.url, text: c.body, bot: BOT.test(c.user) })),
+    ...commits.map((c): Text => ({ source: "commit", ref: c.sha, author: c.author, at: c.at, url: commitUrl(web, c.sha), text: c.body, bot: BOT.test(c.author) })),
+  ];
+  const r = reasons(texts);
+  const approvers = [...new Set(pr.reviews.filter((x) => x.state === "APPROVED").map((x) => x.user))];
+  const decidedBy: Decision["decidedBy"] = pr.merged && pr.mergedBy
+    ? { name: pr.mergedBy, how: "merger" }
+    : approvers.length ? { name: approvers[approvers.length - 1], how: "approver" } : { name: pr.user, how: "author" };
+  const files = [...new Set(commits.flatMap((c) => c.files.map((f) => f.path)))];
+  const reverted = commits.find((c) => c.reverts)?.reverts;
+  return {
+    id: `pr:${pr.number}`,
+    title: cleanTitle(pr.title),
+    kind: kindOf(pr.title, files),
+    why: r.why, rejected: r.rejected, constraints: r.constraints, context: r.context.length ? r.context : undefined, stance: r.stance, stanceQuote: r.stanceQuote,
+    decidedBy, approvedBy: approvers.length ? approvers : undefined,
+    at: pr.mergedAt || pr.createdAt,
+    commits: commits.map((c) => c.sha),
+    pr: pr.number,
+    issues: pr.issues.length ? pr.issues.map((i) => i.number) : undefined,
+    files: files.slice(0, 300),
+    reverts: reverted,
+    url: pr.url,
+    score: Math.min(1, score(r, Boolean(pr.body && pr.body.trim())) + 0.05),
+    origin: "github",
+  };
+}

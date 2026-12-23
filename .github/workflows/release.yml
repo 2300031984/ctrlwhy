@@ -1,0 +1,70 @@
+# Publishes a release when a tag like v0.1.0 is pushed:
+#   npm (trusted publishing, with provenance), the VS Code Marketplace (vsce --oidc), Open VSX, and a GitHub
+#   Release with the .vsix, the npm tarball and the standalone Windows ctrlwhy.exe.
+# npm, the Marketplace and Open VSX each run only when the repository variable of that name is "true", because each needs
+# its own one-time setup. The GitHub Release is always made.
+name: release
+on:
+  push:
+    tags: ["v*.*.*"]
+permissions:
+  contents: write
+  id-token: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, registry-url: "https://registry.npmjs.org" }
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: mkdir -p release && npm pack --pack-destination release
+      - run: cd vscode && npx @vscode/vsce package --no-dependencies --out ../release/ctrlwhy-${GITHUB_REF_NAME#v}.vsix
+      - uses: actions/upload-artifact@v4
+        with: { name: packages, path: release/ }
+
+  windows-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run build
+      - run: node scripts/build-exe.mjs
+      - run: release/ctrlwhy.exe version
+      - uses: actions/upload-artifact@v4
+        with: { name: exe, path: release/ctrlwhy.exe }
+
+  publish:
+    needs: [build, windows-exe]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, registry-url: "https://registry.npmjs.org" }
+      - run: npm install -g npm@latest
+      - run: npm ci && npm run build
+      - uses: actions/download-artifact@v4
+        with: { path: release, merge-multiple: true }
+      - name: npm (trusted publishing; no token)
+        if: ${{ vars.PUBLISH_NPM == 'true' }}
+        run: npm publish --provenance --access public
+      - name: VS Code Marketplace (OIDC; no token)
+        if: ${{ vars.PUBLISH_MARKETPLACE == 'true' }}
+        run: npx @vscode/vsce publish --oidc --packagePath release/ctrlwhy-*.vsix
+      - name: Open VSX (Cursor, Windsurf, VSCodium)
+        if: ${{ vars.PUBLISH_OPENVSX == 'true' }}
+        run: npx ovsx publish release/ctrlwhy-*.vsix -p "$OVSX_TOKEN"
+        env:
+          OVSX_TOKEN: ${{ secrets.OVSX_TOKEN }}
+      - name: GitHub Release
+        run: |
+          # This version's section of the changelog.
+          awk -v v="${GITHUB_REF_NAME#v}" '$1=="##"{on=($2==v); next} on' CHANGELOG.md > notes.md
+          cd release && sha256sum ctrlwhy.exe > ctrlwhy.exe.sha256
+          gh release create "$GITHUB_REF_NAME" ctrlwhy.exe ctrlwhy.exe.sha256 ctrlwhy-*.vsix ctrlwhy-*.tgz --title "Ctrl+Why $GITHUB_REF_NAME" --notes-file ../notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}

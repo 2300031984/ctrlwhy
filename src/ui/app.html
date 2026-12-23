@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ctrl+Why</title>
+<script>/*__CTRLWHY_BOOT__*/</script>
+<style>
+  :root {
+    --navy: #111216; --navy-2: #1A1B22; --teal: #FFD43B; --teal-deep: #8A6100; --coral: #FF7A88; --coral-deep: #C23A50; --mint: #FFF4CC;
+    --bg: #F6F5F0; --panel: #FFFFFF; --ink: #111216; --body: #3F3F46; --muted: #6B6B76; --line: #E4E2DA; --accent: #8A6100; --accent-soft: #FFF4CC;
+    --quote-why: #B88600; --quote-rej: #C23A50; --quote-ask: #111216;
+    --font: "Figtree", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    --mono: "Cascadia Code", "JetBrains Mono", ui-monospace, Consolas, monospace;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not(.vscode) { --bg: #111216; --panel: #1A1B22; --ink: #EDEDF0; --body: #C9C9D1; --muted: #8D8D99; --line: #2A2B35; --accent: #FFD43B; --accent-soft: rgba(255,212,59,.13); --quote-why: #FFD43B; --quote-rej: #FF7A88; --quote-ask: #A9A9B8; color-scheme: dark; }
+  }
+  :root.vscode {
+    --bg: var(--vscode-sideBar-background, var(--vscode-editor-background)); --panel: var(--vscode-editor-background); --ink: var(--vscode-foreground);
+    --body: var(--vscode-foreground); --muted: var(--vscode-descriptionForeground); --line: var(--vscode-widget-border, var(--vscode-panel-border, rgba(128,128,128,.25)));
+    --accent: var(--vscode-textLink-foreground, #D9A30A); --accent-soft: rgba(255,196,0,.12); --quote-why: #E0A800; --quote-rej: var(--vscode-errorForeground, #FF7A88); --quote-ask: var(--vscode-descriptionForeground);
+    --font: var(--vscode-font-family); --mono: var(--vscode-editor-font-family);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--body); font: 14px/1.55 var(--font); }
+  :root.vscode body { font-size: var(--vscode-font-size, 13px); }
+  a { color: var(--accent); text-decoration: none; cursor: pointer; }
+  a:hover { text-decoration: underline; }
+  button { font: inherit; cursor: pointer; }
+  input, textarea { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; outline: none; width: 100%; }
+  input:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  :root.vscode input, :root.vscode textarea { background: var(--vscode-input-background); color: var(--vscode-input-foreground); border-color: var(--vscode-input-border, var(--line)); border-radius: 4px; }
+
+  .shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
+  .side { background: var(--navy); color: #E9EFF7; padding: 22px 16px; display: flex; flex-direction: column; gap: 22px; position: sticky; top: 0; height: 100vh; }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 18px; color: #fff; padding: 0 6px; }
+  .brand img { width: 34px; }
+  .brand b { color: var(--teal); }
+  .repo { padding: 12px; border-radius: 12px; background: rgba(255,255,255,.05); font-size: 13px; }
+  .repo .name { color: #fff; font-weight: 600; font-size: 15px; word-break: break-all; }
+  .repo .meta { color: #A9B8CC; margin-top: 4px; }
+  .nav { display: flex; flex-direction: column; gap: 4px; }
+  .nav button { text-align: left; background: none; border: 0; color: #C2CEDD; padding: 9px 12px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; }
+  .nav button:hover { background: rgba(255,255,255,.06); color: #fff; }
+  .nav button.on { background: rgba(255,212,59,.14); color: #fff; }
+  .nav .count { font-size: 12px; background: var(--coral); color: var(--navy); border-radius: 999px; padding: 0 8px; font-weight: 700; }
+  .side .foot { margin-top: auto; font-size: 12px; color: #66758C; padding: 0 6px; }
+  .sync { background: var(--teal); color: var(--navy); border: 0; border-radius: 999px; padding: 9px 14px; font-weight: 600; }
+  .sync:disabled { opacity: .6; cursor: default; }
+
+  main { padding: 28px clamp(16px, 4vw, 48px) 60px; max-width: 980px; width: 100%; }
+  h1 { color: var(--ink); font-size: 26px; letter-spacing: -0.02em; margin: 0 0 4px; font-weight: 650; }
+  .lede { color: var(--muted); margin: 0 0 22px; }
+  .bar { display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
+  .bar input { flex: 1 1 260px; }
+  .btn { background: var(--teal); color: var(--navy); border: 0; border-radius: 10px; padding: 9px 16px; font-weight: 600; white-space: nowrap; }
+  .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .btn.small { padding: 5px 12px; font-size: 13px; border-radius: 8px; }
+  .btn.danger { background: transparent; color: var(--quote-rej); border: 1px solid var(--line); }
+  :root.vscode .btn { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border-radius: 4px; }
+  :root.vscode .btn.ghost, :root.vscode .btn.danger { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; margin-bottom: 12px; }
+  :root.vscode .card { border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; }
+  .card h3 { margin: 0; color: var(--ink); font-size: 15.5px; line-height: 1.35; font-weight: 650; }
+  .meta { color: var(--muted); font-size: 12.5px; margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+  .chip { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+  .chip.warn { background: rgba(255,122,136,.14); color: var(--quote-rej); }
+  .label { font-size: 12px; font-weight: 700; color: var(--muted); margin: 12px 0 4px; letter-spacing: .01em; }
+  .q { border-left: 3px solid var(--quote-why); padding: 2px 0 2px 12px; margin: 6px 0; color: var(--ink); }
+  .q.rej { border-color: var(--quote-rej); }
+  .q.ask { border-color: var(--quote-ask); }
+  .q.ctx { border-color: var(--line); color: var(--body); }
+  .q .src { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .none { color: var(--muted); font-style: italic; margin-top: 8px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+  .empty { padding: 28px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 16px; }
+  .section { margin: 26px 0 10px; color: var(--ink); font-weight: 650; font-size: 15px; }
+  .list { margin: 0; padding-left: 18px; }
+  .list li { margin: 3px 0; }
+  code, .mono { font-family: var(--mono); font-size: .92em; }
+  .err { color: var(--quote-rej); margin: 12px 0; }
+  .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: s .8s linear infinite; vertical-align: -2px; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 22px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+  .stat b { display: block; font-size: 22px; color: var(--ink); font-weight: 650; }
+  .stat span { color: var(--muted); font-size: 12.5px; }
+  .ev { display: grid; grid-template-columns: 58px 76px minmax(0, 1fr); gap: 8px; font-size: 13px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+  .ev .t { color: var(--muted); font-family: var(--mono); font-size: 12px; }
+  .ev .k { font-weight: 600; }
+  .ev .k.failure { color: var(--quote-rej); }
+  .ev .k.prompt { color: var(--accent); }
+  .suggest { position: relative; }
+  .suggest ul { position: absolute; left: 0; right: 0; top: 100%; margin: 4px 0 0; padding: 4px; list-style: none; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; z-index: 5; max-height: 260px; overflow: auto; box-shadow: 0 12px 30px -12px rgba(0,0,0,.3); }
+  .suggest li { padding: 6px 10px; border-radius: 6px; cursor: pointer; font-family: var(--mono); font-size: 12.5px; }
+  .suggest li:hover, .suggest li.on { background: var(--accent-soft); }
+
+  /* The VS Code panel is narrow: one column, tabs on top. */
+  :root.vscode .shell { display: block; }
+  :root.vscode .side { position: static; height: auto; background: transparent; color: inherit; padding: 8px 10px 0; gap: 8px; }
+  :root.vscode .brand, :root.vscode .side .foot, :root.vscode .repo { display: none; }
+  :root.vscode .nav { flex-direction: row; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  :root.vscode .nav button { color: var(--muted); padding: 4px 8px; border-radius: 4px; }
+  :root.vscode .nav button.on { color: var(--ink); background: var(--accent-soft); }
+  :root.vscode .sync { display: none; }
+  :root.vscode main { padding: 10px; }
+  :root.vscode h1 { font-size: 15px; }
+  :root.vscode .lede { font-size: 12px; margin-bottom: 10px; }
+  @media (max-width: 760px) {
+    .shell { display: block; }
+    .side { position: static; height: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand"><img alt="" src="__MARK_WHITE__"><span>Ctrl<b>+</b>Why</span></div>
+    <div class="repo" id="repo"><div class="name">…</div><div class="meta"></div></div>
+    <nav class="nav" id="nav"></nav>
+    <button class="sync" id="sync">Sync history</button>
+    <div class="foot" id="foot">Everything stays on this machine.</div>
+  </aside>
+  <main id="main"></main>
+</div>
+<script>
+(() => {
+  const MODE = window.CTRLWHY_MODE || "web";
+  const BOOT = window.CTRLWHY_BOOT || {};
+  if (MODE === "vscode") document.documentElement.classList.add("vscode");
+  const vscode = MODE === "vscode" && typeof acquireVsCodeApi === "function" ? acquireVsCodeApi() : null;
+
+  // ---------------------------------------------------------------- talking to Ctrl+Why
+  let nextId = 1;
+  const waiting = new Map();
+  if (vscode) {
+    window.addEventListener("message", (e) => {
+      const m = e.data || {};
+      if (m.id && waiting.has(m.id)) { const w = waiting.get(m.id); waiting.delete(m.id); m.error ? w.reject(new Error(m.error)) : w.resolve(m.result); }
+      else if (m.type === "focus") { state.focus = m; if (state.view === "why" || state.view === "file") render(); }
+      else if (m.type === "show") { state.view = m.view || state.view; if (m.focus) state.focus = m.focus; render(); }
+      else if (m.type === "refresh") { loadStatus().then(render); }
+    });
+  }
+  function call(method, params = {}) {
+    if (vscode) return new Promise((resolve, reject) => { const id = nextId++; waiting.set(id, { resolve, reject }); vscode.postMessage({ id, method, params }); });
+    return fetch("/api", { method: "POST", headers: { "content-type": "application/json", "x-ctrlwhy-token": BOOT.token || "" }, body: JSON.stringify({ method, params }) })
+      .then((r) => r.json()).then((r) => { if (r.error) throw new Error(r.error); return r.result; });
+  }
+  function openLink(url) {
+    if (!url) return;
+    if (vscode) vscode.postMessage({ type: "open", url }); else window.open(url, "_blank", "noopener");
+  }
+  function openFile(file, line) { if (vscode) vscode.postMessage({ type: "openFile", file, line }); }
+
+  // ---------------------------------------------------------------- safe DOM
+  // A rule's `code` shown as code (rules name commands and files).
+  function withCode(text) { return String(text || "").split(/(`[^`]+`)/).filter(Boolean).map((p) => (/^`[^`]+`$/.test(p) ? h("code", null, p.slice(1, -1)) : p)); }
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === "class") el.className = v;
+      else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? "" : String(v));
+    }
+    for (const kid of kids.flat()) { if (kid == null || kid === false) continue; el.append(kid instanceof Node ? kid : document.createTextNode(String(kid))); }
+    return el;
+  }
+  // Like replaceChildren, but skips null/false and flattens arrays (replaceChildren would print them as text).
+  function set(el, ...kids) { el.replaceChildren(...kids.flat(Infinity).filter((k) => k != null && k !== false).map((k) => (k instanceof Node ? k : document.createTextNode(String(k))))); }
+  const day = (iso) => (iso || "").slice(0, 10);
+  function ago(iso) {
+    const ms = Date.now() - new Date(iso).getTime(); const d = 86400000;
+    if (!isFinite(ms)) return ""; if (ms < 3600000) return Math.max(1, Math.round(ms / 60000)) + " min ago"; if (ms < d) return Math.round(ms / 3600000) + " h ago";
+    if (ms < 30 * d) return Math.round(ms / d) + " days ago"; if (ms < 365 * d) return Math.round(ms / (30 * d)) + " months ago"; return (ms / (365 * d)).toFixed(1) + " years ago";
+  }
+
+  // ---------------------------------------------------------------- pieces
+  function quote(q, cls) {
+    const who = [q.author, { pr: "PR", commit: "commit", review: "review", comment: "comment", issue: "issue", agent: "agent", user: "user" }[q.source] || q.source].filter(Boolean).join(", ");
+    return h("div", { class: "q " + (cls || "") }, "“" + q.text + "”", h("span", { class: "src" }, who, q.url ? [" · ", h("a", { onclick: () => openLink(q.url) }, "source")] : null));
+  }
+  function decisionCard(d) {
+    const head = h("div", { class: "meta" },
+      h("span", { class: "chip" }, d.kind),
+      d.pr ? h("a", { onclick: () => openLink(d.url) }, "PR #" + d.pr) : h("a", { onclick: () => openLink(d.url) }, (d.commits[0] || "").slice(0, 7)),
+      h("span", null, day(d.at)),
+      h("span", null, "decided by " + d.decidedBy.name + (d.decidedBy.how !== "author" ? " (" + d.decidedBy.how + ")" : "")),
+      d.revertedBy ? h("span", { class: "chip warn" }, "reverted") : null,
+      d.stance ? h("span", { class: "chip warn" }, d.stance) : null,
+      d.origin === "agent" ? h("span", { class: "chip" }, "read by agent") : null,
+    );
+    const body = [];
+    if (d.summary) body.push(h("div", { class: "none" }, "Agent's summary: " + d.summary));
+    if (d.why && d.why.length) { body.push(h("div", { class: "label" }, "Why")); d.why.slice(0, 4).forEach((q) => body.push(quote(q))); }
+    else if (d.context && d.context.length) { body.push(h("div", { class: "label" }, "In the author's words")); d.context.slice(0, 2).forEach((q) => body.push(quote(q, "ctx"))); }
+    else body.push(h("div", { class: "none" }, "No reason was written down for this change."));
+    if (d.rejected && d.rejected.length) { body.push(h("div", { class: "label" }, "Rejected")); d.rejected.slice(0, 3).forEach((q) => body.push(quote(q, "rej"))); }
+    if (d.constraints && d.constraints.length) { body.push(h("div", { class: "label" }, "Asks of later changes")); d.constraints.slice(0, 3).forEach((q) => body.push(quote(q, "ask"))); }
+    return h("div", { class: "card" }, h("h3", null, d.title), head, body);
+  }
+  function ruleCard(r) {
+    const actions = h("div", { class: "row" });
+    if (r.status === "proposed") {
+      actions.append(
+        h("button", { class: "btn small", onclick: () => setRule(r.id, { status: "accepted" }) }, "Accept"),
+        h("button", { class: "btn small ghost", onclick: () => editRule(r) }, "Edit"),
+        h("button", { class: "btn small danger", onclick: () => setRule(r.id, { status: "rejected" }) }, "Reject"),
+      );
+    } else if (r.status === "accepted") {
+      actions.append(h("button", { class: "btn small ghost", onclick: () => editRule(r) }, "Edit"), h("button", { class: "btn small danger", onclick: () => setRule(r.id, { status: "rejected" }) }, "Retire"));
+    } else {
+      actions.append(h("button", { class: "btn small ghost", onclick: () => setRule(r.id, { status: "accepted" }) }, "Accept after all"), h("button", { class: "btn small danger", onclick: () => call("rule.delete", { id: r.id }).then(showRules) }, "Delete"));
+    }
+    const stats = r.stats || {};
+    // Shown once there is something to report: a session since acceptance, or the mistake coming back.
+    const held = r.status === "accepted" && (stats.sessionsSince || stats.after)
+      ? h("span", { class: stats.after ? "chip warn" : "chip" }, stats.after ? "mistake repeated " + stats.after + "× since" : "held in " + (stats.sessionsSince || 0) + " session" + (stats.sessionsSince === 1 ? "" : "s")) : null;
+    const paths = r.paths || [], evidence = r.evidence || [];
+    return h("div", { class: "card" },
+      h("h3", null, withCode(r.text || "(a rule with no text)")),
+      h("div", { class: "meta" }, h("span", { class: "chip" }, r.origin), paths.length ? h("span", { class: "mono" }, paths.join(", ")) : h("span", null, "whole repository"), h("span", null, day(r.createdAt)), held),
+      r.why ? h("div", { class: "label" }, "Why") : null, r.why ? h("div", null, withCode(r.why)) : null,
+      evidence.length ? h("div", { class: "label" }, "Evidence") : null,
+      evidence.slice(0, 3).map((e) => h("div", { class: "q ctx" }, "“" + e.quote + "”", h("span", { class: "src" }, e.kind + (e.detail ? " · " + e.detail : "") + " · " + day(e.at)))),
+      actions,
+    );
+  }
+  function loading(text) { return h("div", { class: "empty" }, h("span", { class: "spin" }), " ", text || "Reading…"); }
+  function error(e) { return h("div", { class: "err" }, String(e && e.message || e)); }
+
+  // ---------------------------------------------------------------- views
+  const state = { view: BOOT.view || "ask", status: null, focus: BOOT.focus || null };
+  const VIEWS = [["ask", "Ask"], ["why", "Why is this here"], ["rules", "Rules"], ["sessions", "Sessions"], ["recent", "Recent"]];
+  const main = document.getElementById("main");
+
+  function nav() {
+    const n = document.getElementById("nav");
+    set(n, ...VIEWS.map(([id, label]) => {
+      const count = id === "rules" && state.status && state.status.rules.proposed ? h("span", { class: "count" }, state.status.rules.proposed) : null;
+      return h("button", { class: state.view === id ? "on" : "", onclick: () => { state.view = id; render(); } }, h("span", null, label), count);
+    }));
+  }
+  async function loadStatus() {
+    try { state.status = await call("status"); } catch (e) { state.status = null; }
+    const s = state.status;
+    const repo = document.getElementById("repo");
+    if (s) {
+      repo.querySelector(".name").textContent = s.name;
+      repo.querySelector(".meta").textContent = s.state.commits + " commits · " + s.state.decisions + " decisions" + (s.state.github && s.state.github.prsFetched ? " · " + s.state.github.prsFetched + " PRs" : "");
+      document.getElementById("foot").textContent = "Ctrl+Why " + s.version + " · last sync " + (s.state.lastSync ? ago(s.state.lastSync) : "never") + " · everything stays on this machine.";
+    }
+  }
+  function render() {
+    nav();
+    ({ ask: showAsk, why: showWhy, rules: showRules, sessions: showSessions, recent: showRecent }[state.view] || showAsk)();
+  }
+
+  function showAsk() {
+    const input = h("input", { placeholder: "Ask the history: why did we drop redis? how do we handle auth tokens?", value: state.query || "" });
+    const results = h("div");
+    const go = async () => {
+      state.query = input.value.trim();
+      if (!state.query) return;
+      set(results, loading("Searching…"));
+      try {
+        const hits = await call("search", { query: state.query, limit: 15 });
+        if (!hits.length) { set(results, h("div", { class: "empty" }, "Nothing in this repository's history matches that.")); return; }
+        set(results, ...hits.map((x) => x.decision ? decisionCard(x.decision) : x.rule ? ruleCard(x.rule)
+          : h("div", { class: "card" }, h("h3", null, x.commit.subject), h("div", { class: "meta" }, h("a", { onclick: () => openLink(state.status && state.status.remote ? state.status.remote.webBase + "/commit/" + x.commit.sha : "") }, x.commit.sha.slice(0, 7)), h("span", null, x.commit.author), h("span", null, day(x.commit.at))), h("div", { class: "none" }, "No reason recorded for this commit."))));
+      } catch (e) { set(results, error(e)); }
+    };
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+    const s = state.status;
+    set(main,
+      h("h1", null, "Ask this repository"),
+      h("p", { class: "lede" }, "Decisions and the exact reasons people gave, from commits, pull requests and reviews."),
+      s && MODE !== "vscode" ? h("div", { class: "stats" },
+        h("div", { class: "stat" }, h("b", null, s.state.decisions), h("span", null, "decisions found")),
+        h("div", { class: "stat" }, h("b", null, s.state.commits), h("span", null, "commits read")),
+        h("div", { class: "stat" }, h("b", null, s.rules.accepted), h("span", null, "team rules")),
+        h("div", { class: "stat" }, h("b", null, s.sessions), h("span", null, "agent sessions"))) : null,
+      h("div", { class: "bar" }, input, h("button", { class: "btn", onclick: go }, "Search")),
+      results,
+    );
+    if (state.query) go();
+    else {
+      input.focus();
+      // Until something is asked, show the latest decisions that say why.
+      call("recent", { limit: 6 }).then((ds) => {
+        if (!state.query && ds.length) set(results, h("div", { class: "section" }, "Latest decisions with reasons"), ...ds.map(decisionCard));
+      }).catch(() => {});
+    }
+  }
+
+  function showWhy() {
+    const f = state.focus || {};
+    const file = h("input", { placeholder: "File, e.g. src/db/pool.ts", value: f.file || "" });
+    const line = h("input", { placeholder: "Line", value: f.line || "", style: "max-width:110px", inputmode: "numeric" });
+    const out = h("div");
+    const list = h("ul");
+    const sug = h("div", { class: "suggest", style: "flex:1 1 260px" }, file, list);
+    list.style.display = "none";
+    let t;
+    file.addEventListener("input", () => {
+      clearTimeout(t);
+      t = setTimeout(async () => {
+        const q = file.value.trim();
+        if (q.length < 2) { list.style.display = "none"; return; }
+        const files = await call("files", { query: q }).catch(() => []);
+        set(list, ...files.slice(0, 12).map((x) => h("li", { onclick: () => { file.value = x; list.style.display = "none"; go(); } }, x)));
+        list.style.display = files.length ? "block" : "none";
+      }, 150);
+    });
+    const go = async () => {
+      if (!file.value.trim()) return;
+      state.focus = { file: file.value.trim(), line: line.value.trim() };
+      set(out, loading("Tracing history…"));
+      try {
+        const a = await call("why", { file: file.value.trim(), line: line.value.trim() ? Number(line.value) : undefined });
+        const kids = [];
+        if (a.uncommitted) kids.push(h("div", { class: "none" }, "Some of these lines are not committed yet, so they have no history."));
+        if (!a.lines.length && !a.uncommitted) kids.push(h("div", { class: "empty" }, "No history for this file."));
+        for (const l of a.lines) {
+          kids.push(h("div", { class: "section" }, (l.lines[0] ? (l.lines[1] !== l.lines[0] ? "Lines " + l.lines[0] + "–" + l.lines[1] : "Line " + l.lines[0]) + " · " : "") + l.sha.slice(0, 7) + " · " + l.author + " · " + ago(l.at) + (l.hops ? " (looked past " + l.hops + " formatting commit" + (l.hops > 1 ? "s" : "") + ")" : "")));
+          kids.push(l.decision ? decisionCard(l.decision) : h("div", { class: "card" }, h("h3", null, l.subject), h("div", { class: "none" }, "No reason was written down for this change.")));
+        }
+        if (a.related.length) { kids.push(h("div", { class: "section" }, "Other decisions about this file")); a.related.forEach((d) => kids.push(decisionCard(d))); }
+        const ctx = await call("context", { files: [a.file] }).catch(() => null);
+        if (ctx) {
+          if (ctx.rules.length) { kids.push(h("div", { class: "section" }, "Team rules here")); ctx.rules.forEach((r) => kids.push(ruleCard(r))); }
+          if (ctx.coupled.length) kids.push(h("div", { class: "section" }, "Usually changes together"), h("ul", { class: "list" }, ctx.coupled.map((c) => h("li", null, h("span", { class: "mono" }, c.with), " (" + c.together + " of " + c.total + " changes)"))));
+          if (ctx.experts.length) kids.push(h("div", { class: "section" }, "Who knows this code"), h("ul", { class: "list" }, ctx.experts.map((e) => h("li", null, e.people.map((p) => p[0] + " (" + p[1] + ")").join(", ")))));
+        }
+        set(out, ...kids);
+      } catch (e) { set(out, error(e)); }
+    };
+    [file, line].forEach((x) => x.addEventListener("keydown", (e) => { if (e.key === "Enter") { list.style.display = "none"; go(); } }));
+    set(main,
+      h("h1", null, "Why is this here?"),
+      h("p", { class: "lede" }, MODE === "vscode" ? "Follows your cursor. The decision behind the line, looking past formatting commits." : "Trace a line to the decision behind it, looking past formatting and move commits."),
+      h("div", { class: "bar" }, sug, line, h("button", { class: "btn", onclick: go }, "Trace")),
+      out,
+    );
+    if (f.file) go();
+  }
+
+  async function setRule(id, patch) { await call("rule.set", Object.assign({ id }, patch)); await loadStatus(); showRules(); }
+  function editRule(r) {
+    const text = h("textarea", { rows: 2 }); text.value = r.text;
+    const paths = h("input", { placeholder: "Applies to (globs, comma separated), empty for the whole repository", value: r.paths.join(", ") });
+    const box = h("div", { class: "card" }, h("div", { class: "label" }, "Rule"), text, h("div", { class: "label" }, "Applies to"), paths,
+      h("div", { class: "row" }, h("button", { class: "btn small", onclick: () => setRule(r.id, { text: text.value.trim(), paths: paths.value.split(",").map((x) => x.trim()).filter(Boolean), status: "accepted" }) }, "Save and accept"), h("button", { class: "btn small ghost", onclick: showRules }, "Cancel")));
+    set(main, h("h1", null, "Edit rule"), box);
+  }
+  async function showRules() {
+    nav();
+    set(main, h("h1", null, "Rules"), loading());
+    let rules = [];
+    try { rules = await call("rules"); } catch (e) { main.append(error(e)); return; }
+    const text = h("input", { placeholder: "Add a rule, e.g. Use pnpm, not npm" });
+    const add = async () => { if (!text.value.trim()) return; await call("rule.add", { text: text.value.trim() }); await loadStatus(); showRules(); };
+    text.addEventListener("keydown", (e) => { if (e.key === "Enter") add(); });
+    const proposed = rules.filter((r) => r.status === "proposed"), accepted = rules.filter((r) => r.status === "accepted"), rejected = rules.filter((r) => r.status === "rejected");
+    // One unreadable rule must not leave the tab spinning: show what went wrong instead.
+    try { set(main,
+      h("h1", null, "Rules"),
+      h("p", { class: "lede" }, "Learned from what went wrong in agent sessions, or added by you. Agents only see rules you accept, and Ctrl+Why counts whether the mistake comes back."),
+      h("div", { class: "bar" }, text, h("button", { class: "btn", onclick: add }, "Add rule")),
+      proposed.length ? h("div", { class: "section" }, "Waiting for you (" + proposed.length + ")") : null, proposed.map(ruleCard),
+      h("div", { class: "section" }, "Accepted (" + accepted.length + ")"), accepted.length ? accepted.map(ruleCard) : h("div", { class: "empty" }, "No accepted rules yet. Connect your coding agent (ctrlwhy connect) and Ctrl+Why proposes rules from failed commands and your corrections."),
+      rejected.length ? h("div", { class: "section" }, "Rejected (" + rejected.length + ")") : null, rejected.map(ruleCard),
+    ); } catch (e) { set(main, h("h1", null, "Rules"), error(e)); }
+  }
+
+  async function showSessions() {
+    set(main, h("h1", null, "Agent sessions"), loading());
+    try {
+      const list = await call("sessions");
+      if (!list.length) { set(main, h("h1", null, "Agent sessions"), h("div", { class: "empty" }, "No sessions yet. Connect your coding agent (ctrlwhy connect), then work with it in this repository. Agents that report their sessions show up here.")); return; }
+      set(main, h("h1", null, "Agent sessions"), h("p", { class: "lede" }, "What coding agents did here: edits, commands, failures and your corrections. Only what teaches is kept, never the whole conversation."),
+        ...list.map((s) => h("div", { class: "card" },
+          h("h3", null, day(s.startedAt) + " · " + s.agent),
+          h("div", { class: "meta" }, h("span", null, s.edits + " edits"), h("span", null, s.commands + " commands"), h("span", { class: s.failures ? "chip warn" : "" }, s.failures + " failures"), h("span", null, s.corrections + " corrections"), s.learned.length ? h("span", { class: "chip" }, s.learned.length + " proposed rule" + (s.learned.length > 1 ? "s" : "")) : null),
+          h("div", { class: "row" }, h("button", { class: "btn small ghost", onclick: (e) => showSession(s, e.target.closest(".card")) }, "Show timeline")))));
+    } catch (e) { main.append(error(e)); }
+  }
+  async function showSession(s, card) {
+    const { events } = await call("session", { id: s.id });
+    const box = h("div", { style: "margin-top:10px" }, events.map((e) => h("div", { class: "ev" }, h("span", { class: "t" }, (e.t || "").slice(11, 16)), h("span", { class: "k " + e.type }, e.type), h("span", null, e.file || e.command || e.text || e.error || ""))));
+    card.append(box);
+  }
+
+  async function showRecent() {
+    set(main, h("h1", null, "Recent decisions"), loading());
+    try {
+      const ds = await call("recent", { limit: 30 });
+      set(main, h("h1", null, "Recent decisions"), h("p", { class: "lede" }, "The latest changes that say why."), ds.length ? ds.map(decisionCard) : h("div", { class: "empty" }, "No decisions yet."));
+    } catch (e) { main.append(error(e)); }
+  }
+
+  document.getElementById("sync").addEventListener("click", async (e) => {
+    const b = e.target; b.disabled = true; b.textContent = "Syncing…";
+    try { await call("sync", {}); await loadStatus(); render(); } catch (err) { alert(err.message); }
+    b.disabled = false; b.textContent = "Sync history";
+  });
+  loadStatus().then(render);
+})();
+</script>
+</body>
+</html>

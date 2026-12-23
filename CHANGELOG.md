@@ -1,0 +1,87 @@
+# Changelog
+
+## 0.4.0 (2026-12-23)
+
+- **Open source**, under the MIT license.
+- **A Node API you can build on.** `open()`, `check()` and `tools()`, with types. `tools()` hands the same questions the
+  MCP server answers to any function-calling agent. See [docs/api.md](docs/api.md).
+- **A GitHub Action:** `uses: DhanushKenkiri/ctrlwhy@v0`.
+- **`check` finds every removed dependency that comes back.** It now asks git when the package left the file, instead of
+  relying on how the commit was worded.
+- **"Asks of later changes" is stricter.** Sentences that only describe a change ("removed unnecessary require") no longer
+  show up as instructions.
+- `CTRLWHY_GITHUB=off` now also applies to the command line. Before, it still read a few public pull requests.
+- In VS Code, a warning about a file an agent has just written lands on the right line, not on line 1.
+
+## 0.3.1 (2026-12-19)
+
+- **Install without the npm registry:** `npm install -g https://ctrlwhy.web.app/ctrlwhy.tgz`. The GitHub workflow from `ctrlwhy ci`, the
+  AGENTS.md instructions and the skill use the same line.
+- **Agents keep working after an update.** An agent connected from VS Code runs a copy of Ctrl+Why in
+  `~/.ctrlwhy/bin`, which each version of the extension refreshes. Before, it ran the copy inside the extension's
+  folder, which the next update removed. Agents connected by an earlier version are moved over automatically.
+- A project's `.mcp.json` written without the `claude` command runs this copy of Ctrl+Why instead of `npx`.
+
+## 0.3.0 (2026-12-18)
+
+- **New name: Ctrl+Why.** The package is `ctrlwhy` and the command is `ctrlwhy`. The memory an earlier version read
+  (in `~/.aveth`) is kept and used, `AVETH_*` settings still work, and `ctrlwhy connect` replaces what the earlier
+  version set up for an agent instead of adding a second copy.
+- `ctrlwhy connect` without an agent lists the agents instead of picking one.
+- `ctrlwhy ci` writes a workflow that installs the tool from npm.
+
+## 0.2.0 (2026-12-10)
+
+For teams.
+
+- **Your coding agent asks before it undoes a decision.** When an edit would bring back code or a dependency that a
+  decision removed, or break an accepted team rule, the edit is stopped once and the agent is given the reason,
+  quoted. The agent then explains it and asks you. If you confirm, the same edit goes through.
+- **A check on every pull request.**
+  - `ctrlwhy check --base origin/main` checks a whole branch against the repository's decisions and rules.
+  - `--format github` puts each finding on the changed line as a GitHub annotation, with a job summary.
+  - `ctrlwhy ci` adds the GitHub workflow in one step.
+- **A pre-commit check.** `ctrlwhy guard install` stops a commit that brings back code or a dependency that a
+  decision removed. `git commit --no-verify` still gets through.
+- **The guard sees through formatting.** Removed code that comes back with different spacing, quotes or semicolons
+  is still caught.
+- **Findings show your code as you wrote it**, and the VS Code Problems panel puts each one on the exact line.
+- **No Node warning** from `ctrlwhy connect` on Node 24.
+- **The VS Code panel and hints read cleanly.** The end-of-line hint names who decided and fits the editor; the panel
+  no longer prints "null" for a decision without a pull request.
+- **Problems stay current in VS Code.** After the first check, findings update when files change: undo a change and
+  its warning goes away.
+- **Accepting a rule keeps it whole.** Accept, Retire and Edit in the VS Code panel and in `ctrlwhy ui` change only
+  what you changed. Before, they erased the rule's text, scope and reason, so agents were given an empty rule and the
+  Rules tab stopped loading.
+- Agents' briefs and `ctrlwhy export` no longer show internal rule ids.
+- **A rule your agent proposes shows up at once in VS Code**, as a count in the status bar and in the Rules tab,
+  without reloading the window. Commands and file names in a rule are shown as code.
+- `ctrlwhy --version` and `ctrlwhy -v` print the version.
+- **Experts are people.** "Who knows this code" no longer counts formatting commits or bots.
+- **Learning from how agents really run commands.** `npm test 2>&1 | tail -n 40` reports success even when
+  `npm test` failed, so the output is now read. Commands are compared without their pipes and redirects, and a
+  command that only looked around (listing scripts, searching for test files) is never taken for the one that worked.
+- **Fewer prompts.** `ctrlwhy connect` allows the read-only tools, so the agent does not ask for each one.
+  `remember` and `record_decision` still ask.
+- **Debugging.** `CTRLWHY_HOOK_DEBUG=1` logs what the agent sends to the hooks.
+
+## 0.1.0 (2026-12-07)
+
+First release.
+
+- `why`: any line traces through `git blame`, looking past formatting and move commits, to the decision behind it.
+  You get the reasons in the authors' exact words, the alternatives rejected, who decided, and the pull request.
+- Pull requests, reviews, comments and linked issues are read from GitHub, read-only, with your own token.
+  Merged branches are grouped into their pull request even offline.
+- `context`: a briefing before editing, covering rules, decisions, constraints, reverts, coupled files and experts.
+- `check`: warns when a change brings back removed code or a removed dependency, or breaks a team rule.
+- Learning from coding-agent sessions:
+  - failed commands and the ones that fixed them;
+  - your corrections;
+  - accepted rules are tracked for repeats.
+- An MCP server, hooks and a skill, set up with `ctrlwhy connect`. Cursor, Codex, Windsurf and VS Code (Copilot)
+  are supported.
+- `ctrlwhy ui`: a local app, served on 127.0.0.1 behind a one-time token.
+- VS Code extension: a panel, the decision behind the current line, checks in the Problems panel, and an MCP server
+  for Copilot.

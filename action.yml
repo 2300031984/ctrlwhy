@@ -1,0 +1,29 @@
+name: Ctrl+Why check
+description: Flags pull request changes that bring back code or a dependency your team removed on purpose, with the reason.
+branding:
+  icon: help-circle
+  color: yellow
+inputs:
+  base:
+    description: The branch or commit to compare with. Defaults to the pull request's base branch.
+    default: ""
+  strict:
+    description: Fail the check when a change undoes a decision or breaks a team rule.
+    default: "false"
+  github-token:
+    description: Used to read pull requests and reviews. Read access is enough.
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        BASE: ${{ inputs.base || github.base_ref && format('origin/{0}', github.base_ref) }}
+        STRICT: ${{ inputs.strict }}
+      run: |
+        if [ -z "$BASE" ]; then echo "::error::Run this on pull_request, or set the base input."; exit 1; fi
+        if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then echo "::error::Ctrl+Why needs the full history. Add 'fetch-depth: 0' to actions/checkout."; exit 1; fi
+        set -- check --base "$BASE" --format github
+        if [ "$STRICT" = "true" ]; then set -- "$@" --strict; fi
+        npx --yes --package https://ctrlwhy.web.app/ctrlwhy.tgz ctrlwhy "$@"

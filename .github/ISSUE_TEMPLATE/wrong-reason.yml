@@ -1,0 +1,15 @@
+name: It missed the reason, or showed the wrong one
+description: The most useful report there is
+labels: [accuracy]
+body:
+  - type: input
+    id: where
+    attributes: { label: Repo, file and line, placeholder: "https://github.com/owner/repo/blob/main/src/db.ts#L4" }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: The sentence it should have found, description: Copy it, and say where it is written (commit or pull request). }
+    validations: { required: true }
+  - type: textarea
+    id: got
+    attributes: { label: What it showed instead }

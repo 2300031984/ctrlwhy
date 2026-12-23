@@ -1,0 +1,159 @@
+// Checks a change against what the repository has decided: bringing back code or a dependency that a decision
+// removed on purpose, breaking an accepted rule, or touching code that a decision asked later changes to respect.
+// Works on the working tree, on staged changes (pre-commit), or on a whole branch against its base (pull requests).
+import * as G from "./git";
+import type { Memory } from "./memory";
+import type { Decision, Rule } from "./types";
+import { clip, matchesAny } from "./util";
+
+export interface Finding {
+  level: "block" | "warn" | "info";
+  file: string;
+  line?: string;        // the offending text
+  lineNo?: number;      // where it is in the new version of the file
+  message: string;
+  decision?: Decision;
+  rule?: Rule;
+}
+
+export interface CheckOptions { diff?: string; staged?: boolean; base?: string }
+export interface CheckReport { findings: Finding[]; files: number; base?: string }
+
+const SIGNIFICANT = (l: string) => {
+  const t = l.trim();
+  return t.length >= 18 && !/^(?:[{}()[\];,]+|import .* from .*|from \S+ import .*|#include .*|\/\/.*|#.*|\*.*|<\/?\w+>|return;?|else\s*\{?|\}\s*else\s*\{?|end|pass|break;?|continue;?)$/.test(t);
+};
+// Compare code the way a formatter would leave it: spacing, quote style and trailing ; or , do not matter.
+const norm = (l: string) => l.trim().replace(/\s+/g, " ").replace(/[;,]+$/, "").replace(/'/g, '"').replace(/\s*([(){}[\],:])\s*/g, "$1");
+const MANIFEST = /(?:^|\/)(?:package\.json|requirements[^/]*\.txt|pyproject\.toml|go\.mod|Cargo\.toml|Gemfile|composer\.json)$/;
+
+function depName(line: string): string | null {
+  const t = line.trim();
+  return (t.match(/^"(@?[\w./-]+)"\s*:\s*"[~^<>=*\d]/) || t.match(/^([A-Za-z0-9_.-]+)\s*(?:==|>=|~=|<=|>|<|\[)/) || t.match(/^(?:require\s+)?([\w./-]+)\s+v\d/) || t.match(/^([\w-]+)\s*=\s*["{]/) || t.match(/^gem\s+["']([\w-]+)["']/))?.[1] || null;
+}
+
+/** The lines a coding agent's edit would add, from the tool's own input (Edit, MultiEdit, Write, NotebookEdit). */
+export function linesAddedByEdit(tool: string, input: Record<string, unknown>, current: string | null): string[] {
+  const lines = (s: unknown) => (typeof s === "string" ? s.split(/\r?\n/) : []);
+  const pairs: Array<[unknown, unknown]> = tool === "MultiEdit" && Array.isArray(input.edits)
+    ? (input.edits as Array<Record<string, unknown>>).map((e) => [e.old_string, e.new_string])
+    : tool === "Edit" ? [[input.old_string, input.new_string]] : [];
+  if (pairs.length) return pairs.flatMap(([o, n]) => { const before = new Set(lines(o).map((l) => l.trim())); return lines(n).filter((l) => !before.has(l.trim())); });
+  const whole = tool === "Write" ? input.content : tool === "NotebookEdit" ? input.new_source : undefined;
+  const before = new Set(lines(current).map((l) => l.trim()));
+  return lines(whole).filter((l) => !before.has(l.trim()));
+}
+
+/**
+ * Checks an edit before a coding agent makes it. Returns the most serious conflict (a broken team rule, or code or a
+ * dependency that a decision removed coming back), or null. Notes about earlier decisions are left to the briefing.
+ */
+export async function checkEdit(mem: Memory, rel: string, added: string[]): Promise<Finding | null> {
+  const body = added.filter((l) => l.trim());
+  if (!body.length) return null;
+  const diff = [`diff --git a/${rel} b/${rel}`, `--- a/${rel}`, `+++ b/${rel}`, `@@ -1,0 +1,${body.length} @@`, ...body.map((l) => "+" + l)].join("\n");
+  const r = await check(mem, { diff });
+  return r.findings.find((f) => f.level === "block") || r.findings.find((f) => f.level === "warn") || null;
+}
+
+/** The commit that took a dependency out of a manifest for the last time, if one did. */
+async function removalOf(mem: Memory, ref: string, file: string, name: string): Promise<string | null> {
+  for (const sha of await G.touchedText(mem.root, ref, file, file.endsWith(".json") ? `"${name}"` : name)) {
+    if ((await G.removedLines(mem.root, sha, file)).some((l) => depName(l) === name)) return sha;
+  }
+  return null;
+}
+
+export async function check(mem: Memory, o: CheckOptions = {}): Promise<CheckReport> {
+  const diff = o.diff ?? (o.base ? await G.branchDiff(mem.root, o.base) : await G.workingDiff(mem.root, o.staged));
+  const files = G.parseDiff(diff);
+  const idx = mem.store.fileIndex();
+  const ds = mem.store.decisions();
+  const rules = mem.store.rules().filter((r) => r.status === "accepted");
+  // A pull request's own commits are not "earlier decisions" for that same pull request.
+  const own = new Set(o.base ? await G.shasSince(mem.root, o.base) : []);
+  const earlier = (d: Decision) => !d.commits.length || d.commits.some((s) => !own.has(s));
+  const findings: Finding[] = [];
+  const removedCache = new Map<string, string[]>();
+  const start = (o.base && await G.mergeBase(mem.root, o.base, "HEAD")) || "HEAD"; // the code before this change
+
+  for (const f of files) {
+    const at = (text: string): number | undefined => {
+      const i = f.added.findIndex((l) => norm(l) === norm(text) || l.includes(text));
+      return i >= 0 ? f.addedAt[i] : undefined;
+    };
+    const added = f.added.filter(SIGNIFICANT).map(norm);
+    // 1. Accepted rules with a pattern the change must not contain.
+    for (const r of rules) {
+      if (!r.forbid || (r.paths.length && !matchesAny(f.path, r.paths))) continue;
+      let re: RegExp;
+      try { re = new RegExp(r.forbid); } catch { continue; }
+      const i = f.added.findIndex((l) => re.test(l));
+      if (i >= 0) findings.push({ level: "block", file: f.path, line: clip(f.added[i].trim(), 120), lineNo: f.addedAt[i], message: `Breaks a team rule: ${r.text}`, rule: r });
+    }
+    const decisions = (idx.decisions[f.path] || []).map((id) => ds[id]).filter((d) => d && earlier(d));
+    // 2. Code that a decision removed on purpose, coming back.
+    // Any decision that gave a reason and whose commits deleted lines from this file.
+    const removers = decisions.filter((d) => !d.revertedBy && (d.why.length || d.constraints.length || d.rejected.length)).slice(0, 8);
+    if (added.length) {
+      const addedSet = new Set(added);
+      for (const d of removers) {
+        let removed: string[] = [];
+        for (const sha of d.commits.filter((s) => !own.has(s)).slice(0, 4)) {
+          const key = sha + "\n" + f.path;
+          if (!removedCache.has(key)) removedCache.set(key, (await G.removedLines(mem.root, sha, f.path)).filter(SIGNIFICANT).map(norm));
+          removed = removed.concat(removedCache.get(key)!);
+        }
+        const back = removed.filter((l) => addedSet.has(l));
+        if (back.length >= 2 || back.some((l) => l.length >= 30)) {
+          const reason = d.why[0] || d.constraints[0];
+          // Show the most telling line as its author wrote it, not in the normalised form used to compare.
+          const telling = back.reduce((a, b) => (b.length > a.length ? b : a));
+          const i = f.added.findIndex((l) => norm(l) === telling);
+          findings.push({ level: "warn", file: f.path, line: clip(i >= 0 ? f.added[i].trim() : telling, 120), lineNo: i >= 0 ? f.addedAt[i] : at(telling), decision: d,
+            message: `Brings back code that "${d.title}" removed${reason ? `. Why it was removed: "${clip(reason.text, 220)}"` : ""}` });
+        }
+      }
+    }
+    // 3. A dependency that was taken out, added again. Git knows when it left, whatever the commit was called.
+    if (MANIFEST.test(f.path)) {
+      const had = new Set((await G.linesAt(mem.root, start, f.path)).map(depName));
+      for (const [i, l] of f.added.entries()) {
+        const name = depName(l);
+        if (!name || had.has(name)) continue; // new to the file, not a version bump or a move within it
+        const sha = await removalOf(mem, start, f.path, name);
+        if (!sha) continue;
+        const d = mem.decisionForSha(sha);
+        const c = mem.store.commits()[sha];
+        const said = d && (d.why[0] || d.rejected[0] || d.constraints[0]);
+        const by = d?.decidedBy.name || c?.author;
+        findings.push({ level: said ? "warn" : "info", file: f.path, line: name, lineNo: f.addedAt[i], decision: d,
+          message: `Adds back ${name}, which "${d?.title || c?.subject || sha.slice(0, 7)}" removed${said ? `. Why: "${clip(said.text, 200)}"` : `${by ? ` (${by})` : ""}. No reason was written down`}` });
+      }
+    }
+    // 4. What earlier decisions asked of changes to this file.
+    const asked = decisions.filter((d) => d.constraints.length && !d.revertedBy).slice(0, 2);
+    for (const d of asked) findings.push({ level: "info", file: f.path, lineNo: f.addedAt[0], decision: d, message: `"${d.title}" asks: "${clip(d.constraints[0].text, 220)}"` });
+    // 5. Recently reverted here.
+    const reverts = (idx.reverts[f.path] || []).filter((s) => !own.has(s)).map((s) => mem.store.commits()[s]).filter((c) => c && Date.now() - new Date(c.at).getTime() < 120 * 86_400_000);
+    if (reverts.length) findings.push({ level: "info", file: f.path, message: `Changes here were reverted recently: "${reverts[0].subject}"` });
+  }
+  const order = { block: 0, warn: 1, info: 2 };
+  return { findings: findings.sort((a, b) => order[a.level] - order[b.level]), files: files.length, base: o.base };
+}
+
+export function renderCheck(r: CheckReport): string {
+  const what = r.base ? ` since ${r.base}` : "";
+  if (!r.files) return `No changes to check${what}.`;
+  if (!r.findings.length) return `Checked ${r.files} changed file${r.files > 1 ? "s" : ""}${what}: nothing conflicts with recorded decisions or rules.`;
+  const icon = { block: "✖", warn: "⚠", info: "•" };
+  return [`## Checked ${r.files} changed file${r.files > 1 ? "s" : ""}${what}`, ...r.findings.map((f) => `${icon[f.level]} ${f.file}${f.lineNo ? `:${f.lineNo}` : ""}${f.line ? ` (\`${f.line}\`)` : ""}: ${f.message}${f.decision?.url ? ` ${f.decision.url}` : ""}`)].join("\n");
+}
+
+/** GitHub Actions workflow commands: each finding becomes an annotation on the pull request's changed line. */
+export function renderGitHub(r: CheckReport): string {
+  const data = (s: string) => s.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+  const prop = (s: string) => data(s).replace(/:/g, "%3A").replace(/,/g, "%2C");
+  const kind = { block: "error", warn: "warning", info: "notice" };
+  return r.findings.map((f) => `::${kind[f.level]} file=${prop(f.file)}${f.lineNo ? `,line=${f.lineNo}` : ""},title=${prop(f.level === "info" ? "Ctrl+Why: an earlier decision" : "Ctrl+Why: conflicts with a decision")}::${data(f.message + (f.decision?.url ? ` (${f.decision.url})` : ""))}`).join("\n");
+}

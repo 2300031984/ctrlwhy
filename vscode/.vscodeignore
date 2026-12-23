@@ -1,0 +1,8 @@
+**
+!dist/extension.js
+!dist/cli.js
+!media/**
+!README.md
+!CHANGELOG.md
+!LICENSE.md
+!package.json
