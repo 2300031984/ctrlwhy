@@ -30,6 +30,39 @@ describe("reading reasons from text", () => {
     for (const q of [...r.why, ...r.rejected, ...r.constraints]) assert.ok(text.includes(q.text), `not exact: ${q.text}`);
   });
 
+  it("reads reasons, rejected options and constraints written in Spanish", () => {
+    const text = [
+      "Cambiar el broker a SQS",
+      "",
+      "RabbitMQ necesitaba un nodo que parcheábamos a mano, porque la cola se caía dos veces en marzo.",
+      "Consideramos Kafka, pero es mucho más de lo que necesitamos para 200 mensajes por minuto.",
+      "Usamos una cola en memoria para evitar un viaje a la base en cada request.",
+      "No agregues un segundo grupo de consumidores sin hablar con el equipo de plataforma.",
+      "El cliente nuevo ya reintenta; no agregues otro consumidor sin avisar al equipo.",
+      "Fixes #42",
+    ].join("\n");
+    const r = A.reasons([{ source: "commit", ref: "abc", text }]);
+    assert.deepEqual(r.why.map((q) => q.text), [
+      "RabbitMQ necesitaba un nodo que parcheábamos a mano, porque la cola se caía dos veces en marzo.",
+      "Usamos una cola en memoria para evitar un viaje a la base en cada request.",
+    ]);
+    assert.deepEqual(r.rejected.map((q) => q.text), [
+      "Consideramos Kafka, pero es mucho más de lo que necesitamos para 200 mensajes por minuto.",
+    ]);
+    assert.deepEqual(r.constraints.map((q) => q.text), [
+      "No agregues un segundo grupo de consumidores sin hablar con el equipo de plataforma.",
+      "El cliente nuevo ya reintenta; no agregues otro consumidor sin avisar al equipo.",
+    ]);
+    for (const q of [...r.why, ...r.rejected, ...r.constraints]) assert.ok(text.includes(q.text), `not exact: ${q.text}`);
+  });
+
+  it("does not turn a plain Spanish description into a reason", () => {
+    const r = A.reasons([{ source: "commit", ref: "x", text: "Cambiar la caché\n\nLa caché se guarda en memoria y se limpia al desplegar." }]);
+    assert.equal(r.why.length, 0);
+    assert.equal(r.rejected.length, 0);
+    assert.equal(r.constraints.length, 0);
+  });
+
   it("reads markdown sections, drops code, templates, quotes and prompt-injection", () => {
     const body = [
       "## Motivation",
