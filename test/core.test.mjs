@@ -304,6 +304,29 @@ describe("learning from agent sessions", () => {
     assert.ok(!about["left-pad"] && !about.express, "a version bump and a new dependency are not removals coming back");
   });
 
+  it("notices a removed dependency in Maven and Gradle manifests", async () => {
+    const repo = makeRepo();
+    const pom = (deps) => repo.write("pom.xml", `<project><dependencies>\n${deps.map(([g, a, v]) => `  <dependency><groupId>${g}</groupId>\n    <artifactId>${a}</artifactId>\n    <version>${v}</version></dependency>`).join("\n")}\n</dependencies></project>\n`);
+    const gradle = (deps) => repo.write("build.gradle", `dependencies {\n${deps.map((d) => `    implementation '${d}'`).join("\n")}\n}\n`);
+    pom([["org.apache.commons", "commons-lang3", "3.12.0"], ["com.fasterxml.jackson.core", "jackson-databind", "2.15.0"]]);
+    gradle(["com.google.guava:guava:32.0.0-jre", "org.slf4j:slf4j-api:2.0.7"]);
+    repo.commit("Add JVM dependencies");
+    pom([["com.fasterxml.jackson.core", "jackson-databind", "2.15.0"]]);
+    gradle(["org.slf4j:slf4j-api:2.0.7"]);
+    repo.commit("remove commons-lang3 and guava\n\nThe standard library covers them, so that is two fewer jars to ship.", "Bob");
+    const mem = await A.Memory.open(repo.dir, { github: "off" });
+    await mem.sync();
+    pom([["org.apache.commons", "commons-lang3", "3.13.0"], ["com.fasterxml.jackson.core", "jackson-databind", "2.16.0"], ["org.junit.jupiter", "junit-jupiter", "5.10.0"]]);
+    gradle(["com.google.guava:guava:32.1.3-jre", "org.slf4j:slf4j-api:2.0.9", "ch.qos.logback:logback-classic:1.4.11"]);
+    const { findings } = await A.check(mem);
+    const about = Object.fromEntries(findings.map((f) => [f.line, f]));
+    assert.equal(about["commons-lang3"]?.level, "warn");
+    assert.match(about["commons-lang3"].message, /Adds back commons-lang3, which "remove commons-lang3 and guava" removed/);
+    assert.equal(about["com.google.guava:guava"]?.level, "warn");
+    assert.match(about["com.google.guava:guava"].message, /Adds back com\.google\.guava:guava, which "remove commons-lang3 and guava" removed/);
+    assert.ok(!about["jackson-databind"] && !about["org.slf4j:slf4j-api"] && !about["junit-jupiter"] && !about["ch.qos.logback:logback-classic"]);
+  });
+
   it("takes an instruction for later changes, not a description of this one", () => {
     const asks = (text) => A.reasons([{ text: `Title of the change\n\n${text}`, source: "commit", ref: "x", author: "A", at: "2026-01-01" }]).constraints.map((q) => q.text);
     // From real public repositories: these describe the change or the code.
