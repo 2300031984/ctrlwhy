@@ -378,3 +378,129 @@ describe("learning from agent sessions", () => {
     assert.ok(!A.isCorrection("make the button blue"));
   });
 });
+
+describe("reading merge requests from GitLab", () => {
+  const base = "https://gitlab.com/api/v4/projects/example%2Fdemo";
+  const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
+  const mr = {
+    iid: 7, title: "Switch the queue to SQS",
+    description: "Closes #12\n\nRabbitMQ needed a node we had to patch by hand, so the queue was down twice in March.",
+    author: { username: "ana" }, state: "merged", merged_by: { username: "maintainer" },
+    created_at: "2026-01-02T00:00:00Z", merged_at: "2026-01-03T00:00:00Z", web_url: "https://gitlab.com/example/demo/-/merge_requests/7",
+  };
+  const routes = (url) => {
+    const u = String(url);
+    if (u === `${base}/merge_requests/7`) return json(mr);
+    if (u.startsWith(`${base}/merge_requests/7/discussions`)) return json([{ notes: [
+      { id: 101, author: { username: "bob" }, body: "Do not add a second consumer group without talking to the platform team.", created_at: "2026-01-02T10:00:00Z" },
+      { id: 102, author: { username: "gitlab-bot" }, body: "changed the description", system: true, created_at: "2026-01-02T10:05:00Z" },
+      { id: 103, author: { username: "ana" }, body: "Good point, because the queue is shared with billing.", created_at: "2026-01-02T11:00:00Z", type: "DiffNote", position: { new_path: "queue.ts" } },
+    ] }]);
+    if (u.startsWith(`${base}/merge_requests/7/closes_issues`)) return json([{ iid: 12, title: "Queue down twice in March", description: "RabbitMQ needed patches we kept losing.", author: { username: "ana" }, web_url: "https://gitlab.com/example/demo/-/issues/12" }]);
+    if (u.startsWith(`${base}/merge_requests/7/approvals`)) return json({ approved_by: [{ user: { username: "maintainer" } }] });
+    if (u.startsWith(`${base}/merge_requests?state=merged`)) return json([{ iid: 7, state: "merged" }]);
+    if (u.startsWith(`${base}/repository/commits/`)) return json([{ iid: 7, state: "merged", merged_at: "2026-01-03T00:00:00Z" }]);
+    return json({ message: "404 Not Found" }, 404);
+  };
+  const remote = { host: "gitlab.com", owner: "example", repo: "demo", webBase: "https://gitlab.com/example/demo", isGitHub: false };
+
+  it("maps merge requests, discussions, approvals and closed issues", async () => {
+    const original = globalThis.fetch;
+    const seen = [];
+    globalThis.fetch = async (url, init) => { seen.push({ url: String(url), token: init.headers["private-token"] }); return routes(url); };
+    try {
+      const gl = new A.GitLab(remote, "glpat-test");
+      const pr = await gl.pullRequest(7);
+      assert.equal(pr.number, 7);
+      assert.equal(pr.title, "Switch the queue to SQS");
+      assert.equal(pr.user, "ana");
+      assert.equal(pr.state, "closed");
+      assert.equal(pr.merged, true);
+      assert.equal(pr.mergedBy, "maintainer");
+      assert.equal(pr.createdAt, "2026-01-02T00:00:00Z");
+      assert.equal(pr.mergedAt, "2026-01-03T00:00:00Z");
+      assert.equal(pr.url, "https://gitlab.com/example/demo/-/merge_requests/7");
+      assert.deepEqual(pr.reviews, [{ user: "maintainer", state: "APPROVED", body: "", at: "", url: pr.url }]);
+      assert.equal(pr.comments.length, 2, "system notes are dropped");
+      assert.equal(pr.comments[0].user, "bob");
+      assert.equal(pr.comments[0].review, undefined);
+      assert.equal(pr.comments[0].url, `${pr.url}#note_101`);
+      assert.equal(pr.comments[1].review, true);
+      assert.equal(pr.comments[1].path, "queue.ts");
+      assert.equal(pr.issues.length, 1);
+      assert.deepEqual({ number: pr.issues[0].number, user: pr.issues[0].user, url: pr.issues[0].url }, { number: 12, user: "ana", url: "https://gitlab.com/example/demo/-/issues/12" });
+      assert.ok(pr.fetchedAt);
+      assert.deepEqual(await gl.prsForCommit("abc123"), [7]);
+      assert.deepEqual(await gl.recentMergedPrs(1), [7]);
+      assert.ok(seen.every((s) => s.token === "glpat-test"), "every call sends the private token");
+      const d = A.readPullRequest(pr, []);
+      assert.match(d.why.map((q) => q.text).join(" "), /RabbitMQ needed a node we had to patch by hand/);
+      assert.ok(d.constraints.some((q) => /Do not add a second consumer group/.test(q.text)));
+      assert.equal(d.decidedBy.name, "maintainer");
+      assert.equal(d.decidedBy.how, "merger");
+      assert.deepEqual(d.issues, [12]);
+      assert.equal(d.url, pr.url);
+    } finally { globalThis.fetch = original; }
+  });
+
+  it("says when GitLab rate-limits, with the reset time", async () => {
+    const original = globalThis.fetch;
+    globalThis.fetch = async () => json({ message: "Too many requests" }, 429, { "retry-after": "120" });
+    try {
+      const gl = new A.GitLab(remote, "glpat-test");
+      await assert.rejects(() => gl.pullRequest(7), (e) => e instanceof Error && /^GitLab rate limit reached; resets at /.test(e.message));
+    } finally { globalThis.fetch = original; }
+  });
+
+  it("syncs merge requests on a GitLab remote and learns from them", async () => {
+    const original = globalThis.fetch;
+    const env = { github: process.env.CTRLWHY_GITHUB, gitlab: process.env.CTRLWHY_GITLAB_TOKEN };
+    globalThis.fetch = async (url, init) => {
+      assert.equal(init.headers["private-token"], "glpat-test");
+      return routes(url);
+    };
+    process.env.CTRLWHY_GITHUB = "auto";
+    process.env.CTRLWHY_GITLAB_TOKEN = "glpat-test";
+    try {
+      const repo = makeRepo();
+      repo.git(["remote", "set-url", "origin", "https://gitlab.com/example/demo.git"]);
+      repo.write("src/queue.ts", "export const queue = 'sqs';\n");
+      repo.commit("Switch the queue to SQS (!7)", "Ana");
+      const mem = await A.Memory.open(repo.dir, { github: "auto" });
+      const report = await mem.sync({ onProgress: () => {} });
+      assert.equal(report.prsFetched, 1);
+      assert.equal(mem.store.pr(7).title, "Switch the queue to SQS");
+      const d = mem.decision("pr:7");
+      assert.ok(d, "the merge request became a decision");
+      assert.match(d.why.map((q) => q.text).join(" "), /RabbitMQ needed a node we had to patch by hand/);
+      assert.deepEqual(d.issues, [12]);
+      assert.deepEqual(d.approvedBy, ["maintainer"]);
+      assert.equal(d.decidedBy.how, "merger");
+      assert.equal(mem.state().github.prsFetched, 1);
+    } finally {
+      globalThis.fetch = original;
+      if (env.github === undefined) delete process.env.CTRLWHY_GITHUB; else process.env.CTRLWHY_GITHUB = env.github;
+      if (env.gitlab === undefined) delete process.env.CTRLWHY_GITLAB_TOKEN; else process.env.CTRLWHY_GITLAB_TOKEN = env.gitlab;
+    }
+  });
+
+  it("recognises GitLab merge request numbers in commit messages", async () => {
+    const repo = makeRepo();
+    repo.write("src/extra.ts", "export const x = 1;\n");
+    repo.commit("Merge branch 'feature/x' into 'main'\n\nSee merge request example/demo!21", "Alice");
+    repo.write("src/extra.ts", "export const x = 2;\n");
+    repo.commit("Bump x (!22)", "Alice");
+    const mem = await A.Memory.open(repo.dir, { github: "off" });
+    await mem.sync();
+    const commits = Object.values(mem.store.commits());
+    assert.deepEqual(commits.find((c) => c.subject.startsWith("Merge branch")).prs, [21]);
+    assert.deepEqual(commits.find((c) => c.subject === "Bump x (!22)").prs, [22]);
+  });
+
+  it("keeps GitLab off the network when CTRLWHY_GITHUB is off", async () => {
+    const repo = makeRepo();
+    repo.git(["remote", "set-url", "origin", "https://gitlab.com/example/demo.git"]);
+    const mem = await A.Memory.open(repo.dir, { github: "auto" });
+    assert.equal(await mem.gitlabClient(), null);
+  });
+});

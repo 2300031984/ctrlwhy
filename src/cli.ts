@@ -1,10 +1,11 @@
-// ctrlwhy: the memory layer for coding with git and GitHub repositories.
+// ctrlwhy: the memory layer for coding with git, GitHub and GitLab repositories.
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as readline from "node:readline";
 import * as C from "./connect";
 import { check, renderCheck, renderGitHub } from "./core/guard";
 import { deleteRule, learnFromSession, setRule, upsertRule } from "./core/learn";
+import { isGitLabHost } from "./core/gitlab";
 import { Memory } from "./core/memory";
 import { renderContext, renderDecision, renderHistory, renderRule, renderSearch, renderSessions, renderWhy } from "./core/render";
 import { listStores } from "./core/store";
@@ -105,7 +106,7 @@ Connecting your coding agent
   reset                                 Forget everything Ctrl+Why stored for this repository.
 
 Options: --json for machine-readable output, --repo <path> to use another repository.
-Everything stays on this machine. GitHub is read only, with your own token (GITHUB_TOKEN or gh auth).`;
+Everything stays on this machine. GitHub and GitLab are read only, with your own token (GITHUB_TOKEN, gh auth, or GITLAB_TOKEN).`;
 
 async function open(flags: Flags): Promise<Memory> {
   const cwd = typeof flags.repo === "string" ? path.resolve(flags.repo) : process.cwd();
@@ -160,7 +161,7 @@ async function main(argv: string[]): Promise<number> {
       });
       if (flags.json) json(r);
       else if (!flags.quiet) {
-        print(`${c.teal("✓")} ${r.commits} commits read (${r.newCommits} new), ${r.decisions} decisions found${r.prsFetched ? `, ${r.prsFetched} pull requests read from GitHub` : ""} in ${(r.ms / 1000).toFixed(1)} s.`);
+        print(`${c.teal("✓")} ${r.commits} commits read (${r.newCommits} new), ${r.decisions} decisions found${r.prsFetched ? `, ${r.prsFetched} pull requests read` : ""} in ${(r.ms / 1000).toFixed(1)} s.`);
         if (r.githubNote) print(c.dim(r.githubNote));
         if (cmd === "init") print(`\nNext: ${c.bold("ctrlwhy connect claude")} to give Claude Code this memory, or ${c.bold("ctrlwhy why <file>:<line>")} to try it.`);
       }
@@ -428,7 +429,10 @@ async function doctor(flags: Flags): Promise<number> {
     if (m.remote?.isGitHub) {
       await m.githubClient();
       ok(Boolean(m.github?.token), m.github?.token ? `GitHub token found (${m.github.source}); pull requests can be read` : "No GitHub token: set GITHUB_TOKEN, run `gh auth login`, or pass --git-credential to use git's stored login");
-    } else ok(true, m.remote ? `Remote ${m.remote.host} (not GitHub: commit history only)` : "No remote: commit history only");
+    } else if (m.remote && isGitLabHost(m.remote.host)) {
+      await m.gitlabClient();
+      ok(Boolean(m.gitlab?.token), m.gitlab?.token ? `GitLab token found (${m.gitlab.source}); merge requests can be read` : "No GitLab token: set GITLAB_TOKEN or CTRLWHY_GITLAB_TOKEN, or pass --git-credential to use git's stored login");
+    } else ok(true, m.remote ? `Remote ${m.remote.host} (not GitHub or GitLab: commit history only)` : "No remote: commit history only");
   } else ok(false, "Not inside a git repository");
   const claudeSettings = C.claudeSettingsFile("user", process.cwd());
   const hooked = fs.existsSync(claudeSettings) && /ctrlwhy|aveth/.test(fs.readFileSync(claudeSettings, "utf8"));

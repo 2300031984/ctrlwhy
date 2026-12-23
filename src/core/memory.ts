@@ -4,6 +4,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as G from "./git";
 import { GitHub, RateLimited, findToken, type TokenSource } from "./github";
+import { GitLab, findGitLabToken, isGitLabHost, type GitLabTokenSource } from "./gitlab";
 import { cleanTitle, isCarrier, readCommit, readPullRequest, type PullRequest, type Text, reasons } from "./reader";
 import { Index, type Doc } from "./search";
 import { Store, STORE_VERSION } from "./store";
@@ -51,6 +52,7 @@ export class Memory {
   private index: Index | null = null;
   private indexKey = "";
   github?: { token?: string; source: TokenSource };
+  gitlab?: { token?: string; source: GitLabTokenSource };
 
   private constructor(
     readonly root: string,
@@ -92,6 +94,17 @@ export class Memory {
     return new GitHub(this.remote, this.github.token);
   }
 
+  async gitlabClient(): Promise<GitLab | null> {
+    if (!this.remote || !isGitLabHost(this.remote.host) || this.opts.github === "off") return null;
+    if (!this.gitlab) this.gitlab = await findGitLabToken(this.remote.host, Boolean(this.opts.allowGitCredential));
+    return new GitLab(this.remote, this.gitlab.token);
+  }
+
+  /** The client for the forge this repository lives on, or null when it lives on neither GitHub nor GitLab. */
+  private async forgeClient(): Promise<GitHub | GitLab | null> {
+    return this.remote?.isGitHub ? this.githubClient() : this.gitlabClient();
+  }
+
   // ------------------------------------------------------------------------------------------------ indexing
 
   async sync(o: SyncOptions = {}): Promise<SyncReport> {
@@ -117,21 +130,26 @@ export class Memory {
     let githubNote: string | undefined;
     const wantGitHub = o.github ?? (this.opts.github !== "off");
     if (wantGitHub) {
-      const gh = await this.githubClient();
-      if (gh) {
-        const budget = o.githubLimit ?? (this.github?.token ? 60 : 8);
+      const forge = await this.forgeClient();
+      if (forge) {
+        const isGitHub = Boolean(this.remote?.isGitHub);
+        const service = isGitHub ? "GitHub" : "GitLab";
+        const token = isGitHub ? this.github?.token : this.gitlab?.token;
+        const budget = o.githubLimit ?? (token ? 60 : 8);
         const prNums = [...new Set(shas.map((s) => commits[s]).filter(Boolean).flatMap((c) => c.prs))];
         const todo = prNums.filter((n) => !this.store.pr(n)).slice(0, budget);
-        if (todo.length) say(`Reading ${todo.length} pull requests from GitHub…`);
+        if (todo.length) say(`Reading ${todo.length} pull requests from ${service}…`);
         try {
           for (const n of todo) {
-            const pr = await gh.pullRequest(n);
+            const pr = await forge.pullRequest(n);
             if (pr) { this.store.savePr(pr); prsFetched++; }
           }
         } catch (e) {
-          githubNote = e instanceof RateLimited ? `GitHub rate limit reached; more pull requests are read after ${e.until}` : (e as Error).message;
+          githubNote = e instanceof RateLimited ? `${service} rate limit reached; more pull requests are read after ${e.until}` : (e as Error).message;
         }
-        if (!this.github?.token && !githubNote) githubNote = "No GitHub token found, so only a few public pull requests are read per sync. Set GITHUB_TOKEN or sign in with `gh auth login` for full history.";
+        if (!token && !githubNote) githubNote = isGitHub
+          ? "No GitHub token found, so only a few public pull requests are read per sync. Set GITHUB_TOKEN or sign in with `gh auth login` for full history."
+          : "No GitLab token found, so only a few public merge requests are read per sync. Set GITLAB_TOKEN (or CTRLWHY_GITLAB_TOKEN) for full history.";
       }
     }
 
@@ -275,9 +293,9 @@ export class Memory {
     return c;
   }
 
-  /** For a commit nobody explained locally, look its pull request up on GitHub once and keep it. */
+  /** For a commit nobody explained locally, look its pull request or merge request up once and keep it. */
   private async lazyPr(sha: string): Promise<Decision | undefined> {
-    const gh = await this.githubClient();
+    const gh = await this.forgeClient();
     if (!gh) return undefined;
     try {
       const c = await this.commit(sha);

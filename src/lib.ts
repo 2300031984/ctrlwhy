@@ -6,7 +6,8 @@ import { Memory, type OpenOptions, type SyncOptions } from "./core/memory";
  * Opens the git repository that holds `dir` and reads what is new in its history. The first read of a repository
  * takes a few seconds; after that only new commits are read.
  *
- * Pull requests are read too when the remote is on GitHub and a token is found (GITHUB_TOKEN, GH_TOKEN or `gh`).
+ * Pull requests are read too when the remote is on GitHub and a token is found (GITHUB_TOKEN, GH_TOKEN or `gh`),
+ * and merge requests when it is on GitLab (GITLAB_TOKEN, GL_TOKEN or CTRLWHY_GITLAB_TOKEN).
  * Pass `{ github: "off" }` to stay off the network.
  */
 export async function open(dir: string = process.cwd(), opts: OpenOptions & Pick<SyncOptions, "limit" | "all" | "onProgress"> = {}): Promise<Memory> {
@@ -27,6 +28,7 @@ export { upsertRule, setRule, deleteRule, learnFromSession, record, isCorrection
 export { renderContext, renderDecision, renderWhy, renderSearch, renderHistory, renderRule } from "./core/render";
 export { locate, globToRegExp, matchesAny, VERSION } from "./core/util";
 export { parseRemote, parseDiff } from "./core/git";
+export { GitLab, findGitLabToken, isGitLabHost } from "./core/gitlab";
 export { Store } from "./core/store";
 export * as connect from "./connect";
 export type { Decision, DecisionKind, Quote, Rule, Evidence, SessionEvent, SessionSummary, SourceType } from "./core/types";
