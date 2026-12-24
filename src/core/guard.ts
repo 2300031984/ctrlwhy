@@ -25,11 +25,19 @@ const SIGNIFICANT = (l: string) => {
 };
 // Compare code the way a formatter would leave it: spacing, quote style and trailing ; or , do not matter.
 const norm = (l: string) => l.trim().replace(/\s+/g, " ").replace(/[;,]+$/, "").replace(/'/g, '"').replace(/\s*([(){}[\],:])\s*/g, "$1");
-const MANIFEST = /(?:^|\/)(?:package\.json|requirements[^/]*\.txt|pyproject\.toml|go\.mod|Cargo\.toml|Gemfile|composer\.json)$/;
+const MANIFEST = /(?:^|\/)(?:package\.json|requirements[^/]*\.txt|pyproject\.toml|go\.mod|Cargo\.toml|Gemfile|composer\.json|pom\.xml|build\.gradle(?:\.kts)?)$/;
 
 function depName(line: string): string | null {
   const t = line.trim();
-  return (t.match(/^"(@?[\w./-]+)"\s*:\s*"[~^<>=*\d]/) || t.match(/^([A-Za-z0-9_.-]+)\s*(?:==|>=|~=|<=|>|<|\[)/) || t.match(/^(?:require\s+)?([\w./-]+)\s+v\d/) || t.match(/^([\w-]+)\s*=\s*["{]/) || t.match(/^gem\s+["']([\w-]+)["']/))?.[1] || null;
+  return (
+    t.match(/^"(@?[\w./-]+)"\s*:\s*"[~^<>=*\d]/) ||
+    t.match(/^([A-Za-z0-9_.-]+)\s*(?:==|>=|~=|<=|>|<|\[)/) ||
+    t.match(/^(?:require\s+)?([\w./-]+)\s+v\d/) ||
+    t.match(/^([\w-]+)\s*=\s*["{]/) ||
+    t.match(/^gem\s+["']([\w-]+)["']/) ||
+    t.match(/^<artifactId>([\w.-]+)<\/artifactId>$/) ||
+    t.match(/^(?:implementation|api|compileOnly|runtimeOnly|testImplementation|testCompileOnly|testRuntimeOnly|annotationProcessor|kapt|ksp|classpath)\s*\(?\s*["']([\w.-]+:[\w.-]+)(?::[^"']*)?["']/)
+  )?.[1] || null;
 }
 
 /** The lines a coding agent's edit would add, from the tool's own input (Edit, MultiEdit, Write, NotebookEdit). */
