@@ -434,6 +434,20 @@ describe("learning from agent sessions", () => {
     assert.ok(!about["jackson-databind"] && !about["org.slf4j:slf4j-api"] && !about["junit-jupiter"] && !about["ch.qos.logback:logback-classic"]);
   });
 
+  it("finds a removal behind many later changes to packages of the same group", async () => {
+    const repo = makeRepo();
+    const dep = (a) => `    <dependency>\n      <groupId>org.springframework.boot</groupId>\n      <artifactId>${a}</artifactId>\n    </dependency>`;
+    const pom = (list) => repo.write("pom.xml", `<project>\n  <dependencies>\n${list.map(dep).join("\n")}\n  </dependencies>\n</project>\n`);
+    pom(["starter-web", "starter-tomcat"]); repo.commit("Add dependencies");
+    pom(["starter-web"]); repo.commit("Drop tomcat\n\nWe removed it because Jetty is what production runs.", "Bob");
+    const list = ["starter-web"];
+    for (let i = 0; i < 7; i++) { list.push(`starter-${i}`); pom(list); repo.commit(`Add starter ${i}`); }
+    const mem = await A.Memory.open(repo.dir, { github: "off" }); await mem.sync();
+    pom([...list, "starter-tomcat"]);
+    const back = (await A.check(mem)).findings.filter((f) => /^Adds back/.test(f.message));
+    assert.deepEqual(back.map((f) => f.line), ["starter-tomcat"]);
+  });
+
   it("names a file the same through a link to the repository, also when the file is not there yet", async () => {
     const repo = makeRepo();
     const link = path.join(tempDir("link"), "repo");

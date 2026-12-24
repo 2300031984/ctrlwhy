@@ -173,7 +173,8 @@ Issues and pull requests are welcome. The most useful thing you can send is a li
 missed the reason or picked the wrong one. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup.
 
 Thanks to [@llnzfr](https://github.com/llnzfr) for GitLab and Spanish, [@Rynia](https://github.com/Rynia) for Maven
-and Gradle, and [@AnkitPorwal04](https://github.com/AnkitPorwal04) for NuGet.
+and Gradle, [@AnkitPorwal04](https://github.com/AnkitPorwal04) for NuGet
+and [@jayantkjais](https://github.com/jayantkjais) for telling Maven packages apart.
 
 If it stopped you from deleting the wrong line, a star helps the next person find it.
 

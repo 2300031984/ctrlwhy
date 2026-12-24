@@ -97,9 +97,12 @@ function depKey(name: string | null, file: string): string | null {
 /** The commit that took a dependency out of a manifest for the last time, if one did. */
 async function removalOf(mem: Memory, ref: string, file: string, name: string): Promise<string | null> {
   const maven = MAVEN.test(file);
-  // A different group can keep the artifact count unchanged while replacing a dependency.
-  const needle = maven ? name.replace(/\./g, "\\.").replace(":", "|") : file.endsWith(".json") ? `"${name}"` : name.split(":").pop()!;
-  for (const sha of await G.touchedText(mem.root, ref, file, needle, 5, /\.csproj$/.test(file), maven)) {
+  const text = file.endsWith(".json") ? `"${name}"` : name.split(":").pop()!;
+  const shas = await G.touchedText(mem.root, ref, file, text, 5, /\.csproj$/.test(file));
+  // A new group on the same artifact leaves its name in place, so look at the lines too. This comes second: a group is
+  // often shared by many packages, and their changes would hide the one that matters.
+  if (maven) shas.push(...await G.touchedText(mem.root, ref, file, name.replace(/\./g, "\\.").replace(":", "|"), 5, false, true));
+  for (const sha of new Set(shas)) {
     if (maven) {
       const before = mavenDependencies(await G.linesAt(mem.root, `${sha}^`, file));
       const after = mavenDependencies(await G.linesAt(mem.root, sha, file));
