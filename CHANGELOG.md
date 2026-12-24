@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **[ctrlwhy.web.app/try](https://ctrlwhy.web.app/try)**: paste a link to any line on GitHub and see why it is there, with nothing to install.
+- What the author wrote in the commit now comes before the discussion in the pull request, and a commit title that gives a
+  reason counts.
+- "... which is undesirable" and the like are read as reasons.
+
 ## 0.5.0 (2026-12-24)
 
 - **GitLab.** Merge requests, their discussions, approvals and closed issues are read like pull requests, on gitlab.com

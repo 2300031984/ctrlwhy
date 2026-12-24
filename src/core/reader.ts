@@ -30,7 +30,7 @@ const WHY_EN = new RegExp(String.raw`\b(?:because|since (?:we|the|it|this|our|th
   String.raw`to (?:avoid|prevent|stop|fix|reduce|improve|allow|enable|support|ensure|make sure|keep|handle|speed up|unblock|simplify|match|comply)|` +
   String.raw`otherwise|as a result|the (?:reason|problem|issue|root cause|cause|motivation|goal|idea) (?:is|was|here)|this (?:caused|causes|breaks|broke|fixes|prevents|avoids|means|was causing|lets|allows)|(?:did|does)(?:n'?t| not) work|` +
   String.raw`(?:was|were|is|are) (?:causing|breaking|failing|leaking|timing out|too slow|slow|flaky|unreliable|deprecated|insecure|vulnerable)|` +
-  String.raw`(?:led|leads|leading) to|resulted in|which (?:means|caused|causes|broke|breaks|made)|we (?:need|needed|want|wanted|have|had) to|needed (?:for|by|to|so)|` +
+  String.raw`(?:led|leads|leading) to|resulted in|which (?:means|caused|causes|broke|breaks|made)|which (?:is|was) (?:undesirable|unwanted|unnecessary|unsafe|unexpected|wrong|incorrect|invalid|broken|confusing|misleading|a (?:problem|bug|regression|security))|we (?:need|needed|want|wanted|have|had) to|needed (?:for|by|to|so)|` +
   String.raw`required (?:by|for)|for (?:performance|security|consistency|compatibility|correctness|simplicity|readability|reliability|safety)|` +
   String.raw`(?:helps|helped) (?:us|to|with)|makes? it (?:easier|possible|faster|safer)|no longer (?:needed|necessary|used|maintained|supported)|` +
   String.raw`which would(?: have)?|, which (?:\w+ed|\w+s) |would (?:have )?(?:let|made|meant|broken|caused|lost|left|leaked|failed)|so (?:that|nothing|no one|nobody|it|they|the|a|we|you|each|every)|that way|this way|` +
@@ -323,10 +323,11 @@ export function readCommit(c: CommitMeta, web?: string, extraCommits: CommitMeta
 export function readPullRequest(pr: PullRequest, commits: CommitMeta[], web?: string): Decision {
   const texts: Text[] = [
     { source: "pr", ref: `pr#${pr.number}`, author: pr.user, at: pr.createdAt, url: pr.url, text: `${pr.title}\n\n${pr.body || ""}`, bot: BOT.test(pr.user) },
+    // The people who made the change come before the discussion about it. A title that repeats the pull request's says nothing new.
+    ...commits.map((c): Text => ({ source: "commit", ref: c.sha, author: c.author, at: c.at, url: commitUrl(web, c.sha), text: cleanTitle(c.subject) === cleanTitle(pr.title) || isPrMerge(c) ? c.body : `${cleanTitle(c.subject)}\n\n${c.body}`, bot: BOT.test(c.author) })),
     ...pr.issues.map((i): Text => ({ source: "issue", ref: `issue#${i.number}`, author: i.user, url: i.url, text: `${i.title}\n\n${i.body || ""}`, bot: BOT.test(i.user) })),
     ...pr.reviews.filter((r) => r.body).map((r): Text => ({ source: "review", ref: `pr#${pr.number}`, author: r.user, at: r.at, url: r.url, text: r.body, bot: BOT.test(r.user) })),
     ...pr.comments.map((c): Text => ({ source: c.review ? "review" : "comment", ref: `pr#${pr.number}`, author: c.user, at: c.at, url: c.url, text: c.body, bot: BOT.test(c.user) })),
-    ...commits.map((c): Text => ({ source: "commit", ref: c.sha, author: c.author, at: c.at, url: commitUrl(web, c.sha), text: c.body, bot: BOT.test(c.author) })),
   ];
   const r = reasons(texts);
   const approvers = [...new Set(pr.reviews.filter((x) => x.state === "APPROVED").map((x) => x.user))];

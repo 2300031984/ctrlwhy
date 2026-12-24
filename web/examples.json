@@ -1,0 +1,566 @@
+{
+ "psf/requests/76dfda3dbbe33933fa68700320ad889a3b97aa6a/src/requests/auth.py#l300": {
+  "owner": "psf",
+  "repo": "requests",
+  "ref": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+  "path": "src/requests/auth.py",
+  "line": 300,
+  "pin": "661970d171d9c3e12e4c789c4768db647d8c4da0",
+  "hops": 0,
+  "versions": 100,
+  "code": [
+   {
+    "n": 296,
+    "text": "            self._thread_local.chal = parse_dict_header(pat.sub(\"\", s_auth, count=1))"
+   },
+   {
+    "n": 297,
+    "text": ""
+   },
+   {
+    "n": 298,
+    "text": "            # Consume content and release the original connection"
+   },
+   {
+    "n": 299,
+    "text": "            # to allow our new request to reuse the same one."
+   },
+   {
+    "n": 300,
+    "text": "            r.content"
+   },
+   {
+    "n": 301,
+    "text": "            r.close()"
+   },
+   {
+    "n": 302,
+    "text": "            prep = r.request.copy()"
+   },
+   {
+    "n": 303,
+    "text": "            cookie_jar = cast(\"CookieJar\", prep._cookies)"
+   },
+   {
+    "n": 304,
+    "text": "            extract_cookies_to_jar(cookie_jar, r.request, r.raw)"
+   }
+  ],
+  "commit": {
+   "sha": "53d454c8137e3c4863d7c1ecef8e3664f399f883",
+   "subject": "Release connection in digest auth 401 handler to allow the connection to be reused.",
+   "body": "",
+   "author": "Peter Montagner",
+   "at": "2012-08-18T02:53:57Z",
+   "url": "https://github.com/psf/requests/commit/53d454c8137e3c4863d7c1ecef8e3664f399f883"
+  },
+  "was": "requests/auth.py",
+  "decision": {
+   "title": "HTTPDigestAuth fixes",
+   "why": [
+    {
+     "text": "Release connection in digest auth 401 handler to allow the connection to be reused.",
+     "source": "commit",
+     "ref": "53d454c8137e3c4863d7c1ecef8e3664f399f883",
+     "author": "Peter Montagner",
+     "at": "2012-08-18T02:53:57Z",
+     "url": "https://github.com/psf/requests/commit/53d454c8137e3c4863d7c1ecef8e3664f399f883"
+    }
+   ],
+   "rejected": [],
+   "constraints": [],
+   "pr": 789,
+   "url": "https://github.com/psf/requests/pull/789",
+   "at": "2012-08-19T00:42:41Z"
+  }
+ },
+ "gin-gonic/gin/dd330f4d351a98936b2845097d7be21759bdea19/binding/form_mapping.go#l478": {
+  "owner": "gin-gonic",
+  "repo": "gin",
+  "ref": "dd330f4d351a98936b2845097d7be21759bdea19",
+  "path": "binding/form_mapping.go",
+  "line": 478,
+  "pin": "3d62405c354ab410a595ee0b5baa2c01d9a9b3bf",
+  "hops": 0,
+  "versions": 63,
+  "code": [
+   {
+    "n": 474,
+    "text": "\t}"
+   },
+   {
+    "n": 475,
+    "text": ""
+   },
+   {
+    "n": 476,
+    "text": "\tswitch tf := strings.ToLower(timeFormat); tf {"
+   },
+   {
+    "n": 477,
+    "text": "\tcase \"unix\", \"unixmilli\", \"unixmicro\", \"unixnano\":"
+   },
+   {
+    "n": 478,
+    "text": "\t\ttv, err := strconv.ParseInt(val, 10, 64)"
+   },
+   {
+    "n": 479,
+    "text": "\t\tif err != nil {"
+   },
+   {
+    "n": 480,
+    "text": "\t\t\treturn err"
+   },
+   {
+    "n": 481,
+    "text": "\t\t}"
+   },
+   {
+    "n": 482,
+    "text": ""
+   }
+  ],
+  "commit": {
+   "sha": "30b5f7e2d7b32a498ba12f3fe1ead105e63f7f7c",
+   "subject": "binding: avoid 2038 problem on 32-bit architectures (#2450)",
+   "body": "Function setTimeField calls strconv.ParseInt with bit size 0 when\nparsing Unix time, which means it is equivalent to specifying 32 on\n32-bit architectures. This causes the function to suffer from the year\n2038 problem. To fix it and keep the behavior the same on both 32-bit\nand 64-bit architectures, explicitly specify bit size 64.\n\nCo-authored-by: thinkerou <thinkerou@gmail.com>",
+   "author": "lantw44",
+   "at": "2020-08-08T09:31:08Z",
+   "url": "https://github.com/gin-gonic/gin/commit/30b5f7e2d7b32a498ba12f3fe1ead105e63f7f7c"
+  },
+  "decision": {
+   "title": "avoid 2038 problem on 32-bit architectures",
+   "why": [
+    {
+     "text": "Function setTimeField calls strconv.ParseInt with bit size 0 when parsing Unix time, which means it is equivalent to specifying 32 on 32-bit architectures.",
+     "source": "pr",
+     "ref": "pr#2450",
+     "author": "lantw44",
+     "at": "2020-08-03T08:12:23Z",
+     "url": "https://github.com/gin-gonic/gin/pull/2450"
+    },
+    {
+     "text": "This causes the function to suffer from the year 2038 problem.",
+     "source": "pr",
+     "ref": "pr#2450",
+     "author": "lantw44",
+     "at": "2020-08-03T08:12:23Z",
+     "url": "https://github.com/gin-gonic/gin/pull/2450"
+    },
+    {
+     "text": "To fix it and keep the behavior the same on both 32-bit and 64-bit architectures, explicitly specify bit size 64.",
+     "source": "pr",
+     "ref": "pr#2450",
+     "author": "lantw44",
+     "at": "2020-08-03T08:12:23Z",
+     "url": "https://github.com/gin-gonic/gin/pull/2450"
+    }
+   ],
+   "rejected": [],
+   "constraints": [],
+   "approvedBy": [
+    "thinkerou"
+   ],
+   "pr": 2450,
+   "url": "https://github.com/gin-gonic/gin/pull/2450",
+   "at": "2020-08-08T09:31:09Z"
+  }
+ },
+ "expressjs/express/43fca52d28a422c8be48fd489cbd4f2d6152bab6/lib/response.js#l719": {
+  "owner": "expressjs",
+  "repo": "express",
+  "ref": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+  "path": "lib/response.js",
+  "line": 719,
+  "pin": "8c2fcfcb7d37c9c2e89363b7b86a092768c3a8a3",
+  "hops": 0,
+  "versions": 100,
+  "code": [
+   {
+    "n": 715,
+    "text": "res.clearCookie = function clearCookie(name, options) {"
+   },
+   {
+    "n": 716,
+    "text": "  // Force cookie expiration by setting expires to the past"
+   },
+   {
+    "n": 717,
+    "text": "  const opts = { path: '/', ...options, expires: new Date(1)};"
+   },
+   {
+    "n": 718,
+    "text": "  // ensure maxAge is not passed"
+   },
+   {
+    "n": 719,
+    "text": "  delete opts.maxAge"
+   },
+   {
+    "n": 720,
+    "text": ""
+   },
+   {
+    "n": 721,
+    "text": "  return this.cookie(name, '', opts);"
+   },
+   {
+    "n": 722,
+    "text": "};"
+   },
+   {
+    "n": 723,
+    "text": ""
+   }
+  ],
+  "commit": {
+   "sha": "82fc12a40b3e6694e9a2c9b1376e7548d95779f6",
+   "subject": "Ignore `expires` and `maxAge` in `res.clearCookie()` (#5792)",
+   "body": "* add test for removing user provided expires\n\n* rework impl and tests to ignore maxAge, do not set it\n\nthis is to take into account the built-in relative expires when passing\na maxAge to res.cookie\n\nI realized that using maxAge to invalidate cookies inherrently hit this\nrelativee expires behavior, and the goal of this PR is not to rework\nthat relative expires behavior w/ maxAge, but to prevent users from\noverwriting these values by accident when clearing cookies\n\n* update history.md\n\n* explicitly delete maxAge instead of setting as undefined\n\n* drop the spread, use object.assign\n\n* wording, review comment on history.md\n\nCo-authored-by: Chris de Almeida <ctcpip@users.noreply.github.com>\n\n* ♻️ use spread, update supported ecmascript version\n\n---------\n\nCo-authored-by: Chris de Almeida <ctcpip@users.noreply.github.com>",
+   "author": "Jon Church",
+   "at": "2024-08-02T20:26:45Z",
+   "url": "https://github.com/expressjs/express/commit/82fc12a40b3e6694e9a2c9b1376e7548d95779f6"
+  },
+  "decision": {
+   "title": "Ignore `expires` and `maxAge` in `res.clearCookie()`",
+   "why": [
+    {
+     "text": "I realized that using maxAge to invalidate cookies inherrently hit this relativee expires behavior, and the goal of this PR is not to rework that relative expires behavior w/ maxAge, but to prevent users from overwriting these values by accident when clearing cookies",
+     "source": "commit",
+     "ref": "82fc12a40b3e6694e9a2c9b1376e7548d95779f6",
+     "author": "Jon Church",
+     "at": "2024-08-02T20:26:45Z",
+     "url": "https://github.com/expressjs/express/commit/82fc12a40b3e6694e9a2c9b1376e7548d95779f6"
+    },
+    {
+     "text": "updated the PR to use `Object.assign` so we don't have to update the linting rn",
+     "source": "comment",
+     "ref": "pr#5792",
+     "author": "jonchurch",
+     "at": "2024-08-01T21:25:51Z",
+     "url": "https://github.com/expressjs/express/pull/5792#issuecomment-2264034877"
+    },
+    {
+     "text": "it's not really a lint failure per se -- it's a parsing error, which means we can't even add an `eslint-disable-line` directive",
+     "source": "comment",
+     "ref": "pr#5792",
+     "author": "ctcpip",
+     "at": "2024-08-02T20:05:25Z",
+     "url": "https://github.com/expressjs/express/pull/5792#issuecomment-2266063699"
+    },
+    {
+     "text": "@wesleytodd there's a bit of a circular dependency with the merge PR/branch needing the 5.0 changes due to both merge conflicts and test failure reconciliation, but @jonchurch and I just spent some time getting things cleaned up.",
+     "source": "comment",
+     "ref": "pr#5792",
+     "author": "ctcpip",
+     "at": "2024-08-02T21:35:22Z",
+     "url": "https://github.com/expressjs/express/pull/5792#issuecomment-2266172071"
+    }
+   ],
+   "rejected": [
+    {
+     "text": "explicitly delete maxAge instead of setting as undefined",
+     "source": "commit",
+     "ref": "82fc12a40b3e6694e9a2c9b1376e7548d95779f6",
+     "author": "Jon Church",
+     "at": "2024-08-02T20:26:45Z",
+     "url": "https://github.com/expressjs/express/commit/82fc12a40b3e6694e9a2c9b1376e7548d95779f6"
+    }
+   ],
+   "constraints": [
+    {
+     "text": "rework impl and tests to ignore maxAge, do not set it",
+     "source": "commit",
+     "ref": "82fc12a40b3e6694e9a2c9b1376e7548d95779f6",
+     "author": "Jon Church",
+     "at": "2024-08-02T20:26:45Z",
+     "url": "https://github.com/expressjs/express/commit/82fc12a40b3e6694e9a2c9b1376e7548d95779f6"
+    },
+    {
+     "text": "the question about whether and what linter and rules to use is a different matter than language support, and we should not arbitrarily subject our selves to a syntactical penitentiary.  we are going to run into this all the time.  and here, it's in a critical path and where we take a perf hit by using object assign",
+     "source": "comment",
+     "ref": "pr#5792",
+     "author": "ctcpip",
+     "at": "2024-08-02T20:05:25Z",
+     "url": "https://github.com/expressjs/express/pull/5792#issuecomment-2266063699"
+    }
+   ],
+   "approvedBy": [
+    "ctcpip"
+   ],
+   "pr": 5792,
+   "url": "https://github.com/expressjs/express/pull/5792",
+   "at": "2024-08-02T20:26:45Z"
+  }
+ },
+ "preactjs/preact/de320a8d1ddda6a1b67713479366f9d66c236ff9/compat/src/render.js#l241": {
+  "owner": "preactjs",
+  "repo": "preact",
+  "ref": "de320a8d1ddda6a1b67713479366f9d66c236ff9",
+  "path": "compat/src/render.js",
+  "line": 241,
+  "pin": "4439698d2cddf998d98c0de9e804cb217ebabe04",
+  "hops": 0,
+  "versions": 96,
+  "code": [
+   {
+    "n": 237,
+    "text": "\t\t\t\t!onChangeInputType(props.type)"
+   },
+   {
+    "n": 238,
+    "text": "\t\t\t) {"
+   },
+   {
+    "n": 239,
+    "text": "\t\t\t\tlowerCased = i = 'oninput';"
+   },
+   {
+    "n": 240,
+    "text": "\t\t\t} else if (lowerCased == 'onfocus') {"
+   },
+   {
+    "n": 241,
+    "text": "\t\t\t\ti = 'onfocusin';"
+   },
+   {
+    "n": 242,
+    "text": "\t\t\t} else if (lowerCased == 'onblur') {"
+   },
+   {
+    "n": 243,
+    "text": "\t\t\t\ti = 'onfocusout';"
+   },
+   {
+    "n": 244,
+    "text": "\t\t\t}"
+   },
+   {
+    "n": 245,
+    "text": ""
+   }
+  ],
+  "commit": {
+   "sha": "70bc35a36b78ef382afaa17b41c115f851a8d37e",
+   "subject": "Compat: map onFocus/onBlur to onfocusin/onfocusout (#3355)",
+   "body": "* Compat: map onFocus/onBlur to onfocusin/onfocusout\n\nThis makes the events bubble, which is React's behavior.\n\n* don't bother with case-insensitive normalization in compat\n\n* go back to regex",
+   "author": "Jason Miller",
+   "at": "2021-12-07T20:21:09Z",
+   "url": "https://github.com/preactjs/preact/commit/70bc35a36b78ef382afaa17b41c115f851a8d37e"
+  },
+  "decision": {
+   "title": "map onFocus/onBlur to onfocusin/onfocusout",
+   "why": [
+    {
+     "text": "This makes the events bubble, which is React's behavior.",
+     "source": "pr",
+     "ref": "pr#3355",
+     "author": "developit",
+     "at": "2021-12-06T17:35:56Z",
+     "url": "https://github.com/preactjs/preact/pull/3355"
+    }
+   ],
+   "rejected": [],
+   "constraints": [
+    {
+     "text": "don't bother with case-insensitive normalization in compat",
+     "source": "commit",
+     "ref": "70bc35a36b78ef382afaa17b41c115f851a8d37e",
+     "author": "Jason Miller",
+     "at": "2021-12-07T20:21:09Z",
+     "url": "https://github.com/preactjs/preact/commit/70bc35a36b78ef382afaa17b41c115f851a8d37e"
+    },
+    {
+     "text": "... or even receive its own page about events and how `onChange` is different and how only some DOM event prop names may be camelCased (`onClick`), while others must be lowercased (like: `onfocusin`)",
+     "source": "issue",
+     "ref": "issue#1621",
+     "author": "maranomynet",
+     "url": "https://github.com/preactjs/preact/issues/1621"
+    }
+   ],
+   "approvedBy": [
+    "JoviDeCroock"
+   ],
+   "pr": 3355,
+   "url": "https://github.com/preactjs/preact/pull/3355",
+   "at": "2021-12-07T20:21:10Z"
+  }
+ },
+ "jquery/jquery/1bb74a971d615351d3b9af62ef8a0f0e4b1a6286/src/ajax.js#l766": {
+  "owner": "jquery",
+  "repo": "jquery",
+  "ref": "1bb74a971d615351d3b9af62ef8a0f0e4b1a6286",
+  "path": "src/ajax.js",
+  "line": 766,
+  "pin": "5f8ed05417525bacc6a597a334a64835e2f9985b",
+  "hops": 0,
+  "versions": 100,
+  "code": [
+   {
+    "n": 762,
+    "text": "\t\t\t// Use a noop converter for missing script but not if jsonp"
+   },
+   {
+    "n": 763,
+    "text": "\t\t\tif ( !isSuccess &&"
+   },
+   {
+    "n": 764,
+    "text": "\t\t\t\tjQuery.inArray( \"script\", s.dataTypes ) > -1 &&"
+   },
+   {
+    "n": 765,
+    "text": "\t\t\t\tjQuery.inArray( \"json\", s.dataTypes ) < 0 ) {"
+   },
+   {
+    "n": 766,
+    "text": "\t\t\t\ts.converters[ \"text script\" ] = function() {};"
+   },
+   {
+    "n": 767,
+    "text": "\t\t\t}"
+   },
+   {
+    "n": 768,
+    "text": ""
+   },
+   {
+    "n": 769,
+    "text": "\t\t\t// Convert no matter what (that way responseXXX fields are always set)"
+   },
+   {
+    "n": 770,
+    "text": "\t\t\tresponse = ajaxConvert( s, response, jqXHR, isSuccess );"
+   }
+  ],
+  "commit": {
+   "sha": "50871a5a85cc802421b40cc67e2830601968affe",
+   "subject": "Ajax: Do not execute scripts for unsuccessful HTTP responses",
+   "body": "The script transport used to evaluate fetched script sources which is\nundesirable for unsuccessful HTTP responses. This is different to other data\ntypes where such a convention was fine (e.g. in case of JSON).\n\nFixes gh-4250\nCloses gh-4379",
+   "author": "Sean Robinson",
+   "at": "2019-04-26T14:25:08Z",
+   "url": "https://github.com/jquery/jquery/commit/50871a5a85cc802421b40cc67e2830601968affe"
+  },
+  "decision": {
+   "title": "Do not execute scripts for unsuccessful HTTP responses",
+   "why": [
+    {
+     "text": "The script transport used to evaluate fetched script sources which is undesirable for unsuccessful HTTP responses.",
+     "source": "commit",
+     "ref": "50871a5a85cc802421b40cc67e2830601968affe",
+     "author": "Sean Robinson",
+     "at": "2019-04-26T14:25:08Z",
+     "url": "https://github.com/jquery/jquery/commit/50871a5a85cc802421b40cc67e2830601968affe"
+    },
+    {
+     "text": "This is different to other data types where such a convention was fine (e.g. in case of JSON).",
+     "source": "commit",
+     "ref": "50871a5a85cc802421b40cc67e2830601968affe",
+     "author": "Sean Robinson",
+     "at": "2019-04-26T14:25:08Z",
+     "url": "https://github.com/jquery/jquery/commit/50871a5a85cc802421b40cc67e2830601968affe"
+    }
+   ],
+   "rejected": [],
+   "constraints": [],
+   "url": "https://github.com/jquery/jquery/commit/50871a5a85cc802421b40cc67e2830601968affe",
+   "at": "2019-04-26T14:25:08Z"
+  }
+ },
+ "koajs/koa/87a110705c2e108d30cc87bb8e4468eb34904e45/lib/response.js#l638": {
+  "owner": "koajs",
+  "repo": "koa",
+  "ref": "87a110705c2e108d30cc87bb8e4468eb34904e45",
+  "path": "lib/response.js",
+  "line": 638,
+  "pin": "87a110705c2e108d30cc87bb8e4468eb34904e45",
+  "hops": 0,
+  "versions": 100,
+  "code": [
+   {
+    "n": 634,
+    "text": "   */"
+   },
+   {
+    "n": 635,
+    "text": ""
+   },
+   {
+    "n": 636,
+    "text": "  append (field, val) {"
+   },
+   {
+    "n": 637,
+    "text": "    const prev = this.get(field)"
+   },
+   {
+    "n": 638,
+    "text": "    if (!prev && prev !== 0) return this.set(field, val)"
+   },
+   {
+    "n": 639,
+    "text": "    return this.set(field, [].concat(prev, val))"
+   },
+   {
+    "n": 640,
+    "text": "  },"
+   },
+   {
+    "n": 641,
+    "text": ""
+   },
+   {
+    "n": 642,
+    "text": "  /**"
+   }
+  ],
+  "commit": {
+   "sha": "34896fd9661cfca1046ad8081e272b9611601ff0",
+   "subject": "fix: preserve numeric zero when appending response headers (#2087)",
+   "body": "`ctx.set('X-Offsets', 0)` followed by `ctx.append('X-Offsets', '10')`\ncurrently sends only `10`. Node retains the original value as a number,\nso the truthiness check in `response.append()` drops the first offset.\nSetting the initial value to the string `'0'` already preserves both\nvalues.\n\nTreat numeric zero as an existing value. The two regression tests cover\nthe numeric case and the documented replacement of an empty string.\n\nThe numeric test failed on `d8751c7` and passes with this change. All\n567 tests and lint passed on Windows (Node 24) and Linux (Node 26). I\nalso checked the received headers in 12 cases each over HTTP/1.1 and\nHTTP/2 on both platforms.\n\n## Checklist\n\n- [x] I have ensured my pull request is not behind the main or master\nbranch of the original repository.\n- [x] I have rebased all commits where necessary so that reviewing this\npull request can be done without having to merge it first.\n- [x] I have written a commit message that passes commitlint linting.\n- [x] I have ensured that my code changes pass linting tests.\n- [x] I have ensured that my code changes pass unit tests.\n- [x] I have described my pull request and the reasons for code changes\nalong with context ",
+   "author": "Panda Xiong",
+   "at": "2026-12-08T18:21:17Z",
+   "url": "https://github.com/koajs/koa/commit/34896fd9661cfca1046ad8081e272b9611601ff0"
+  },
+  "decision": {
+   "title": "preserve numeric zero when appending response headers",
+   "why": [
+    {
+     "text": "Node retains the original value as a number, so the truthiness check in `response.append()` drops the first offset.",
+     "source": "pr",
+     "ref": "pr#2087",
+     "author": "pandaxiong0729",
+     "at": "2026-12-08T06:29:54Z",
+     "url": "https://github.com/koajs/koa/pull/2087"
+    },
+    {
+     "text": "A first value or a replacement for an empty string goes straight to `set()`, so a scalar stays a scalar.",
+     "source": "review",
+     "ref": "pr#2087",
+     "author": "pandaxiong0729",
+     "at": "2026-12-08T10:14:46Z",
+     "url": "https://github.com/koajs/koa/pull/2087#discussion_r4839161122"
+    }
+   ],
+   "rejected": [
+    {
+     "text": "Appending to a header with an empty-string value continues to replace that value with the new one.",
+     "source": "pr",
+     "ref": "pr#2087",
+     "author": "pandaxiong0729",
+     "at": "2026-12-08T06:29:54Z",
+     "url": "https://github.com/koajs/koa/pull/2087"
+    }
+   ],
+   "constraints": [],
+   "approvedBy": [
+    "sourcery-ai[bot]",
+    "yowainwright"
+   ],
+   "pr": 2087,
+   "url": "https://github.com/koajs/koa/pull/2087",
+   "at": "2026-12-08T18:21:17Z"
+  }
+ }
+}

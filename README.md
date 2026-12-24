@@ -23,7 +23,17 @@ rejected and who decided, in the exact words they wrote. Before you commit, it w
 
 It runs on your machine. No account, no API key, no telemetry, no AI model involved.
 
-## Try it on your repo
+## Try it now, nothing to install
+
+Paste a link to any line on GitHub at **[ctrlwhy.web.app/try](https://ctrlwhy.web.app/try)**. Or, when you are looking at a line on
+GitHub, change `github.com` to `ctrlwhy.web.app` in the address:
+
+[`ctrlwhy.web.app/psf/requests/blob/76dfda3…/src/requests/auth.py#L300`](https://ctrlwhy.web.app/psf/requests/blob/76dfda3dbbe33933fa68700320ad889a3b97aa6a/src/requests/auth.py#L300)
+is a line in requests that just says `r.content`.
+
+It runs in your browser and asks GitHub directly. For private repos and warnings before you commit, use it on your machine.
+
+## On your repo
 
 **VS Code:** install [Ctrl+Why](https://marketplace.visualstudio.com/items?itemName=AvethAI.aveth-code), open a git
 repo and press `Ctrl+Alt+W` on any line.

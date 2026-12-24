@@ -128,7 +128,7 @@ export async function readCommits(root: string, shas: string[]): Promise<CommitM
   return out;
 }
 
-function parseCommit(f: { sha: string; parents: string; author: string; email: string; at: string; committer: string; committedAt: string; message: string; rest: string }): CommitMeta {
+export function parseCommit(f: { sha: string; parents: string; author: string; email: string; at: string; committer: string; committedAt: string; message: string; rest: string }): CommitMeta {
   const message = f.message.replace(/\r/g, "").trim();
   const nl = message.indexOf("\n");
   const subject = (nl < 0 ? message : message.slice(0, nl)).trim();
