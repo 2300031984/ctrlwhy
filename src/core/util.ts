@@ -252,3 +252,11 @@ export function matchesAny(file: string, globs: string[]): boolean {
   const f = toPosix(file);
   return globs.some((g) => globToRegExp(g).test(f));
 }
+
+/** Where a path really is, through any links on the way. The file itself does not have to exist yet. */
+export function realPath(p: string): string {
+  const rest: string[] = [];
+  for (let at = path.resolve(p); ; at = path.dirname(at)) {
+    try { return path.join(fs.realpathSync.native(at), ...rest); } catch { if (path.dirname(at) === at) return p; rest.unshift(path.basename(at)); }
+  }
+}

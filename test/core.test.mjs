@@ -375,6 +375,17 @@ describe("learning from agent sessions", () => {
     assert.ok(!about["jackson-databind"] && !about["org.slf4j:slf4j-api"] && !about["junit-jupiter"] && !about["ch.qos.logback:logback-classic"]);
   });
 
+  it("names a file the same through a link to the repository, also when the file is not there yet", async () => {
+    const repo = makeRepo();
+    const link = path.join(tempDir("link"), "repo");
+    fs.symlinkSync(repo.dir, link, "junction");
+    const mem = await A.Memory.open(repo.dir, { github: "off" });
+    assert.equal(mem.rel(path.join(link, "src", "db.ts")), "src/db.ts");
+    assert.equal(mem.rel(path.join(link, "src", "new", "later.ts")), "src/new/later.ts");
+    const outside = path.join(tempDir("other"), "x.ts");
+    assert.equal(mem.rel(outside), outside.replace(/\\/g, "/"), "a file somewhere else keeps its own path");
+  });
+
   it("notices removed NuGet PackageReferences, not version bumps or other XML", async () => {
     const repo = makeRepo();
     const manifest = (lines) => repo.write("src/App/App.csproj", `<Project Sdk="Microsoft.NET.Sdk">\n  <ItemGroup>\n${lines.join("\n")}\n  </ItemGroup>\n</Project>\n`);
@@ -604,6 +615,38 @@ describe("reading merge requests from GitLab", () => {
       const gl = new A.GitLab(remote, "glpat-test");
       await assert.rejects(() => gl.pullRequest(7), (e) => e instanceof Error && /^GitLab rate limit reached; resets at /.test(e.message));
     } finally { globalThis.fetch = original; }
+  });
+
+  it("reads several merge requests at once, and keeps what it has when GitLab says stop", async () => {
+    const original = globalThis.fetch;
+    const env = { github: process.env.CTRLWHY_GITHUB, gitlab: process.env.CTRLWHY_GITLAB_TOKEN };
+    process.env.CTRLWHY_GITHUB = "auto";
+    process.env.CTRLWHY_GITLAB_TOKEN = "glpat-test";
+    let open = 0, most = 0, stopAt = Infinity;
+    globalThis.fetch = async (url) => {
+      const n = Number(String(url).match(/\/merge_requests\/(\d+)$/)?.[1]);
+      if (!n) return json(/approvals/.test(String(url)) ? { approved_by: [] } : []);
+      if (n <= stopAt) { most = Math.max(most, ++open); await new Promise((r) => setTimeout(r, 15)); open--; return json({ ...mr, iid: n, title: `Change ${n}` }); }
+      return json({ message: "Too many requests" }, 429, { "retry-after": "120" });
+    };
+    try {
+      const repo = makeRepo();
+      repo.git(["remote", "set-url", "origin", "https://gitlab.com/example/demo.git"]);
+      for (let n = 20; n > 0; n--) { repo.write("n.txt", String(n)); repo.commit(`Change ${n} (!${n})`, "Ana"); }
+      stopAt = 12;
+      const first = await (await A.Memory.open(repo.dir, { github: "auto" })).sync();
+      assert.match(first.githubNote, /rate limit reached; more pull requests are read after/);
+      assert.equal(first.prsFetched, 12, "the ones it got are kept");
+      stopAt = Infinity;
+      const second = await (await A.Memory.open(repo.dir, { github: "auto" })).sync();
+      assert.equal(second.prsFetched, 8, "and it goes on with the rest");
+      assert.equal(second.githubNote, undefined);
+      assert.ok(most > 1 && most <= 6, `${most} at a time`);
+    } finally {
+      globalThis.fetch = original;
+      if (env.github === undefined) delete process.env.CTRLWHY_GITHUB; else process.env.CTRLWHY_GITHUB = env.github;
+      if (env.gitlab === undefined) delete process.env.CTRLWHY_GITLAB_TOKEN; else process.env.CTRLWHY_GITLAB_TOKEN = env.gitlab;
+    }
   });
 
   it("syncs merge requests on a GitLab remote and learns from them", async () => {

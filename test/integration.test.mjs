@@ -90,6 +90,17 @@ describe("Claude Code hooks", () => {
     assert.equal(hook("PreToolUse", { tool_name: "Edit", tool_input: { file_path: path.join(repo.dir, "src", "db.ts") } }), null);
   });
 
+  it("knows a file by a path that goes through a link to the repository", () => {
+    // /tmp on a Mac is a link, and git answers with the real folder.
+    const link = path.join(tempDir("link"), "repo");
+    fs.symlinkSync(repo.dir, link, "junction");
+    const at = (name, tool_input) => hook("PreToolUse", { session_id: `link-${name}`, cwd: link, tool_name: "Edit", tool_input });
+    const brief = at("brief", { file_path: path.join(link, "src", "db.ts"), old_string: "a", new_string: "b" });
+    assert.match(brief?.hookSpecificOutput.additionalContext ?? "", /before you edit src\/db\.ts/);
+    const stop = at("stop", { file_path: path.join(link, "src", "db.ts"), old_string: "x", new_string: "export const pool = createPool({ size: 20, idleTimeoutMillis: 30000 });" });
+    assert.match(stop?.hookSpecificOutput.permissionDecisionReason ?? "", /this edit to src\/db\.ts/);
+  });
+
   it("stops the first edit that brings back code a decision removed, with the reason, then lets it through", () => {
     const file = path.join(repo.dir, "src", "db.ts");
     const edit = { session_id: "stop-test", tool_name: "Edit", tool_input: { file_path: file, old_string: "x", new_string: "export const pool = createPool({ size: 20, idleTimeoutMillis: 30000 });" } };

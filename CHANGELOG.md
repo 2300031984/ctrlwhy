@@ -6,6 +6,9 @@
 - What the author wrote in the commit now comes before the discussion in the pull request, and a commit title that gives a
   reason counts.
 - "... which is undesirable" and the like are read as reasons.
+- The first run is much faster with a GitHub token: 20 seconds on Express instead of 81. Pull requests are read six at a time.
+- A repository opened through a link (every `/tmp` path on a Mac, a linked project folder) gets its briefings and warnings
+  again in a coding agent. Before, nothing was said.
 - **NuGet.** `check` notices when a package someone took out of a `.csproj` comes back.
   Thanks to [@AnkitPorwal04](https://github.com/AnkitPorwal04) (#17).
 

@@ -9,7 +9,7 @@ import { cleanTitle, isCarrier, isPrMerge, readCommit, readPullRequest, type Pul
 import { Index, type Doc } from "./search";
 import { Store, STORE_VERSION } from "./store";
 import type { Decision, FileIndex, Quote, RepoState, Rule } from "./types";
-import { envVar, locate, matchesAny, toPosix, words } from "./util";
+import { envVar, locate, matchesAny, toPosix, words, realPath } from "./util";
 
 export interface OpenOptions { github?: "auto" | "off"; allowGitCredential?: boolean }
 
@@ -74,8 +74,9 @@ export class Memory {
 
   rel(file: string): string {
     const abs = path.isAbsolute(file) ? file : path.resolve(this.root, file);
-    const r = toPosix(path.relative(this.root, abs));
-    return r.startsWith("..") ? toPosix(file) : r;
+    const within = (root: string, p: string) => { const r = toPosix(path.relative(root, p)); return r.startsWith("..") || path.isAbsolute(r) ? null : r; };
+    // Git names the real folder. A path through a link to it (/tmp on a Mac, a linked project folder) is the same file.
+    return within(this.root, abs) ?? within(realPath(this.root), realPath(abs)) ?? toPosix(file);
   }
 
   state(): RepoState {
@@ -140,10 +141,16 @@ export class Memory {
         const todo = prNums.filter((n) => !this.store.pr(n)).slice(0, budget);
         if (todo.length) say(`Reading ${todo.length} pull requests from ${service}…`);
         try {
-          for (const n of todo) {
-            const pr = await forge.pullRequest(n);
-            if (pr) { this.store.savePr(pr); prsFetched++; }
-          }
+          // A few at a time: one by one, the first run on a busy repository took over a minute.
+          let failed = false;
+          const reader = async () => {
+            for (let n = todo.shift(); n !== undefined && !failed; n = todo.shift()) {
+              const pr = await forge.pullRequest(n).catch((e) => { failed = true; throw e; });
+              if (pr) { this.store.savePr(pr); prsFetched++; }
+            }
+          };
+          const ends = await Promise.allSettled(Array.from({ length: 6 }, reader));
+          for (const e of ends) if (e.status === "rejected") throw e.reason;
         } catch (e) {
           githubNote = e instanceof RateLimited ? `${service} rate limit reached; more pull requests are read after ${e.until}` : (e as Error).message;
         }
