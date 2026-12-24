@@ -25,7 +25,7 @@ export interface PullRequest {
 
 // ---------------------------------------------------------------- what the words say
 
-const WHY = new RegExp(String.raw`\b(?:because|since (?:we|the|it|this|our|they|there|that)|due to|so that|in order to|so we (?:can|could|don'?t|do not|no longer)|` +
+const WHY_EN = new RegExp(String.raw`\b(?:because|since (?:we|the|it|this|our|they|there|that)|due to|so that|in order to|so we (?:can|could|don'?t|do not|no longer)|` +
   String.raw`to (?:avoid|prevent|stop|fix|reduce|improve|allow|enable|support|ensure|make sure|keep|handle|speed up|unblock|simplify|match|comply)|` +
   String.raw`otherwise|as a result|the (?:reason|problem|issue|root cause|cause|motivation|goal|idea) (?:is|was|here)|this (?:caused|causes|breaks|broke|fixes|prevents|avoids|means|was causing|lets|allows)|(?:did|does)(?:n'?t| not) work|` +
   String.raw`(?:was|were|is|are) (?:causing|breaking|failing|leaking|timing out|too slow|slow|flaky|unreliable|deprecated|insecure|vulnerable)|` +
@@ -38,27 +38,42 @@ const WHY = new RegExp(String.raw`\b(?:because|since (?:we|the|it|this|our|they|
   // "Since error responses are falsy, a hook returning one was ignored" is a reason; "Since v2.0, ..." and "Since last week, ..." are dates.
   String.raw`^since (?!v?\d|v(?:ersion)?\b|release\b|then\b|last\b|yesterday\b|january\b|february\b|march\b|april\b|may\b|june\b|july\b|august\b|september\b|october\b|november\b|december\b)[^.]{8,}?, \w`, "i");
 
-const REJECTED = new RegExp(String.raw`\b(?:instead of|rather than|(?:we|i) (?:considered|tried|looked at|evaluated|explored|thought about)|` +
+const REJECTED_EN = new RegExp(String.raw`\b(?:instead of|rather than|(?:we|i) (?:considered|tried|looked at|evaluated|explored|thought about)|` +
   String.raw`abandon(?:ed|ing)?|ruled out|(?:we|i|was|were) rejected (?:this|that|it|the|using|because|in)|rejected (?:this|that|it|because|in favou?r)|` +
   String.raw`(?:an?|the|other|another|one|possible) alternatives?|alternatives? (?:considered|approach(?:es)?|solutions?|would|was|were)|` +
   String.raw`(?:chose|choose|picked|went with|going with|prefer(?:red)?) \S+(?: \S+){0,3} over|over using|not (?:using|going with|worth)|` +
   String.raw`replac(?:e|ed|es|ing) \S+(?: \S+){0,3} with|switch(?:ed|ing)? (?:from|away from)|move[ds]? away from|in favou?r of|downside|trade-?off)\b`, "i");
 
-const CONSTRAINT = new RegExp(String.raw`\b(?:do not|don'?t|never|must(?: not)?|mustn'?t|always|should(?: not)?|shouldn'?t|make sure|be careful|` +
+const CONSTRAINT_EN = new RegExp(String.raw`\b(?:do not|don'?t|never|must(?: not)?|mustn'?t|always|should(?: not)?|shouldn'?t|make sure|be careful|` +
   String.raw`careful(?:ly)?|warning|note that|important|keep (?:in mind|this|it|the|them)|only (?:use|call|run|ever)|avoid|requires?|required|` +
   String.raw`breaking change|deprecated|caveat|gotcha|watch out|beware|has to|have to|needs to)\b`, "i");
+
+// Spanish cues, as separate expressions joined with the English ones. No trailing \b here: accented letters are not
+// word characters in JavaScript, so "causó." or "descarté" would fail a \b check; a letter lookahead replaces it.
+const WHY_ES = /\b(?:porque|ya que|puesto que|dado que|debido a|a causa de|gracias a|por (?:este|ese|aquel) motivo|por (?:esta|esa) causa|por eso|por esto|para (?:evitar|prevenir|impedir|corregir|arreglar|reducir|mejorar|permitir|habilitar|soportar|asegurar|garantizar|mantener|manejar|simplificar|acelerar|que no)|con el fin de|con el objetivo de|de modo que|de manera que|de forma que|de lo contrario|en caso de|de otro modo|ya no (?:se usa|se necesita|es necesario|hace falta|se mantiene)|no hace falta|(?:es|era|fue|son|eran) (?:demasiado|muy) (?:lento|lenta|lentos|lentas|caro|caros|cara|caras|grande|complejo|compleja|frágil)|(?:causó|causaba|rompió|rompía|provocó|provocaba|fijó|corrigió))(?![a-záéíóúñü])/i;
+
+const REJECTED_ES = /\b(?:en vez de|en lugar de|en favor de|(?:una|la|otra|alguna|las|otras|posibles?) alternativas?|alternativas? (?:consideradas?|descartadas?|posibles?)|descart(?:amos|aron|ado|ada|ando|é)|rechaz(?:amos|aron|ado|ada|é)|consideramos|evaluamos|exploramos|pensamos en|nos quedamos con|preferimos|elegimos|escogimos|desventajas?|contrapartida|no (?:vale|merece) la pena|(?:cambiamos|cambiar|migramos|migrar) de [^.]{0,40} a)(?![a-záéíóúñü])/i;
+
+const CONSTRAINT_ES = /\b(?:no olvides|ten en cuenta|tener en cuenta|ten cuidado|hay que|no se debe|no se deben|se debe|se deben|se requiere|nunca (?:uses|use|llames|llame|ejecutes|ejecute|agregues|agregue|cambies|cambie)|siempre (?:usa|use|mantén|mantener|llama|llame)|solo (?:usa|use|llama|llame|ejecuta)|importante|advertencia|ojo con|prohibido|sin excepción|debe(?:n)? (?:usar|usarse|mantener|mantenerse|llamar|llamarse|ejecutar|ejecutarse))(?![a-záéíóúñü])/i;
+
+const WHY = new RegExp(`${WHY_EN.source}|${WHY_ES.source}`, "i");
+const REJECTED = new RegExp(`${REJECTED_EN.source}|${REJECTED_ES.source}`, "i");
+const CONSTRAINT = new RegExp(`${CONSTRAINT_EN.source}|${CONSTRAINT_ES.source}`, "i");
 
 // What a sentence outside a "Notes" or "Caveats" section has to say to count as something asked of later changes. Stricter
 // than CONSTRAINT: "removed an unnecessary require", "is never called" and "deprecated" describe this change or the
 // code, and showing them as instructions would be wrong.
 const VERB = String.raw`(?!\w+(?:s|ed|ing)\b)[a-z][\w-]*`;
 const ASKS_AT_START = new RegExp(String.raw`^(?:(?:please|also|so|but|and|note(?: that)?|important|warning|nb|caution)[\s:,!]+)*(?:(?:do not|don'?t|never|always) ${VERB}|must(?: not)? |` +
-  String.raw`make sure|be (?:very )?careful|beware|watch out|only (?:use|call|run|ever)\b|keep\b.*\b(?:until|unless|even if|in sync)\b)`, "i");
+  String.raw`make sure|be (?:very )?careful|beware|watch out|only (?:use|call|run|ever)\b|keep\b.*\b(?:until|unless|even if|in sync)\b|` +
+  String.raw`(?:no|nunca) (?:agregues|añadas|uses|use|llames|llame|ejecutes|ejecute|cambies|cambie|modifiques|modifique|borres|borre|elimines|elimine|quites|quite|toques|toque)\b|ten en cuenta\b|no olvides\b|hay que \w+|siempre (?:usa|use|mantén|llama)\b)`, "i");
 const ASKS = new RegExp(String.raw`[;:,\u2013\u2014-]\s+(?:(?:so|and|but|please) )?(?:(?:do not|don'?t|never|always) ${VERB}|make sure\b|be careful\b)|\bplease (?:do not|don'?t|never|always|keep|make sure)\b|` +
   String.raw`\bmust(?: not| never| always)? (?!have\b|had\b)\w+|\bmustn'?t\b|\b(?:should (?:not|never|always)|shouldn'?t) (?!have\b|be (?:a |an |any )?(?:problem|issue|needed|necessary|possible))\w+|` +
   String.raw`\b(?:you|callers?|consumers?|developers?|maintainers?|contributors?|anyone|everyone|(?:future|later|new|any|all|every) [\w-]+)\b[^.]{0,40}\b(?:should|needs? to|ha(?:s|ve) to)\b|` +
   String.raw`\bif (?:you|anyone|someone|we) (?:ever )?(?:change|remove|add|touch|update|edit|rename|move|bump|upgrade|reintroduce|re-?enable)\b|` +
-  String.raw`\bbefore (?:changing|removing|adding|touching|updating|upgrading|bumping|reintroducing|re-?enabling)\b|\b(?:watch out|beware|gotcha|caveat)\b`, "i");
+  String.raw`\bbefore (?:changing|removing|adding|touching|updating|upgrading|bumping|reintroducing|re-?enabling)\b|\b(?:watch out|beware|gotcha|caveat)\b|` +
+  String.raw`\b(?:no|nunca) (?:agregues|añadas|uses|use|llames|llame|ejecutes|ejecute|cambies|cambie|modifiques|modifique|borres|borre|elimines|elimine|quites|quite|toques|toque)\b|` +
+  String.raw`\bten en cuenta\b|\bno olvides\b|\bhay que \w+\b`, "i");
 
 const STANCE: Array<[Decision["stance"], RegExp]> = [
   ["provisional", /\b(?:for now|temporarily|temporary (?:fix|workaround|solution|measure|hack|patch)|stop-?gap|workaround|hacky?|until we|short[- ]term|interim|band-?aid|quick fix)\b/i],
