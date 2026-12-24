@@ -22,13 +22,15 @@ const repo = await open("/path/to/repo");
 
 | Option | Default | |
 |---|---|---|
-| `github` | `"auto"` | Read pull requests when the remote is on GitHub. `"off"` stays off the network. |
+| `github` | `"auto"` | Read pull requests when the remote is on GitHub, or merge requests when it is on GitLab. `"off"` stays off the network. |
 | `limit` | `5000` | How many commits back to read |
 | `all` | `false` | Read every branch, not only the current one |
 | `onProgress` | | Called with a line of text while reading |
 
-A token is taken from `GITHUB_TOKEN`, `GH_TOKEN` or the `gh` command. Without one, only a few public pull requests are
-read each time. It throws if `dir` is not in a git repository. What it reads is stored in `~/.ctrlwhy`, or in
+A token is taken from `GITHUB_TOKEN`, `GH_TOKEN` or the `gh` command. On GitLab (gitlab.com or a self-hosted host with
+`gitlab` in its name) merge requests, their discussions, approvals and closed issues are read with
+`CTRLWHY_GITLAB_TOKEN`, `GITLAB_TOKEN` or `GL_TOKEN`. Without a token, only a few public pull requests are read each
+time. It throws if `dir` is not in a git repository. What it reads is stored in `~/.ctrlwhy`, or in
 `CTRLWHY_HOME` if you set it.
 
 ## `repo.why({ file, line, endLine })` or `repo.why({ commit })`
@@ -43,7 +45,7 @@ for (const { sha, author, decision } of answer.lines) {
   decision?.rejected;              // what was turned down, and why
   decision?.constraints;           // what it asks of later changes
   decision?.decidedBy.name;
-  decision?.url;                   // the pull request or commit, when it is on GitHub
+  decision?.url;                   // the pull request, merge request or commit, when it is on a forge
 }
 ```
 

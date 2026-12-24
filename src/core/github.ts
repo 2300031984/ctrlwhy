@@ -34,7 +34,7 @@ export async function findToken(host: string, allowGitCredential: boolean): Prom
 }
 
 export class RateLimited extends Error {
-  constructor(public readonly until: string) { super(`GitHub rate limit reached; resets at ${until}`); }
+  constructor(public readonly until: string, service = "GitHub") { super(`${service} rate limit reached; resets at ${until}`); }
 }
 
 export class GitHub {

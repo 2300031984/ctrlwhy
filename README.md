@@ -136,7 +136,8 @@ drops into any function-calling loop. See the [API](docs/api.md) and the [exampl
 That also means it is only as good as your history. On a repo where every commit says "fix", there is not much to
 find.
 
-Everything is stored in `~/.ctrlwhy`. GitHub is read only, with your own token, which is never written to disk.
+Everything is stored in `~/.ctrlwhy`. GitHub and GitLab are read only, with your own token, which is never written to disk:
+`GITHUB_TOKEN` (or `gh auth`) for pull requests, `GITLAB_TOKEN` (or `CTRLWHY_GITLAB_TOKEN`) for merge requests.
 
 ## All commands
 

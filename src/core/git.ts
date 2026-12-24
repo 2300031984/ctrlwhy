@@ -106,6 +106,9 @@ const RS = "\x1e", US = "\x1f";
 const FORMAT = `${RS}%H${US}%P${US}%an${US}%ae${US}%aI${US}%cn${US}%cI${US}%B${US}`;
 const PR_SUBJECT = /\(#(\d+)\)\s*$/;
 const PR_MERGE = /^Merge pull request #(\d+)/;
+// GitLab: "Title (!7)" from a squash, or "See merge request group/project!7" in a merge commit.
+const MR_SUBJECT = /\(!(\d+)\)\s*$/;
+const MR_MERGE = /^See merge request \S+!(\d+)\s*$/m;
 const ISSUE_REF = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+(?:[\w.-]+\/[\w.-]+)?#(\d+)/gi;
 const REVERT = /This reverts commit ([0-9a-f]{7,40})/i;
 
@@ -140,8 +143,12 @@ function parseCommit(f: { sha: string; parents: string; author: string; email: s
     else files.push({ status: status[0], path: toPosix(parts[1]) });
   }
   const prs = new Set<number>();
-  const sm = subject.match(PR_SUBJECT) || subject.match(PR_MERGE);
+  const sm = subject.match(PR_SUBJECT) || subject.match(PR_MERGE) || subject.match(MR_SUBJECT);
   if (sm) prs.add(Number(sm[1]));
+  else {
+    const mm = message.match(MR_MERGE);
+    if (mm) prs.add(Number(mm[1]));
+  }
   const issues = new Set<number>();
   for (const m of message.matchAll(ISSUE_REF)) issues.add(Number(m[1]));
   const trailers: Record<string, string[]> = {};
