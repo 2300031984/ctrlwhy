@@ -34,7 +34,9 @@ const WHY = new RegExp(String.raw`\b(?:because|since (?:we|the|it|this|our|they|
   String.raw`(?:helps|helped) (?:us|to|with)|makes? it (?:easier|possible|faster|safer)|no longer (?:needed|necessary|used|maintained|supported)|` +
   String.raw`which would(?: have)?|, which (?:\w+ed|\w+s) |would (?:have )?(?:let|made|meant|broken|caused|lost|left|leaked|failed)|so (?:that|nothing|no one|nobody|it|they|the|a|we|you|each|every)|that way|this way|` +
   String.raw`the point (?:is|was)|because of|thanks to|in case|for (?:the|a) (?:reason|sake)|` +
-  String.raw`to (?:protect|save|cut|let|give|guarantee|catch|detect|survive|recover|stay|remain)|without (?:this|it|that),)\b`, "i");
+  String.raw`to (?:protect|save|cut|let|give|guarantee|catch|detect|survive|recover|stay|remain)|without (?:this|it|that),)\b|` +
+  // "Since error responses are falsy, a hook returning one was ignored" is a reason; "Since v2.0, ..." and "Since last week, ..." are dates.
+  String.raw`^since (?!v?\d|v(?:ersion)?\b|release\b|then\b|last\b|yesterday\b|january\b|february\b|march\b|april\b|may\b|june\b|july\b|august\b|september\b|october\b|november\b|december\b)[^.]{8,}?, \w`, "i");
 
 const REJECTED = new RegExp(String.raw`\b(?:instead of|rather than|(?:we|i) (?:considered|tried|looked at|evaluated|explored|thought about)|` +
   String.raw`abandon(?:ed|ing)?|ruled out|(?:we|i|was|were) rejected (?:this|that|it|the|using|because|in)|rejected (?:this|that|it|because|in favou?r)|` +

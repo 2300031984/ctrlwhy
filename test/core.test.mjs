@@ -30,6 +30,14 @@ describe("reading reasons from text", () => {
     for (const q of [...r.why, ...r.rejected, ...r.constraints]) assert.ok(text.includes(q.text), `not exact: ${q.text}`);
   });
 
+  it("reads a sentence that opens with Since as a reason, but not a date", () => {
+    const why = (text) => A.reasons([{ source: "commit", ref: "x", text: `Title of the change\n\n${text}` }]).why.map((q) => q.text);
+    const hooks = "Since response objects for failures evaluate to False, any hook which returns such a failure response will evaluate to False.";
+    assert.deepEqual(why(hooks), [hooks]);
+    assert.deepEqual(why("Since v2.0, the client lives in its own package on the registry."), []);
+    assert.deepEqual(why("Since last week, the client lives in its own package on the registry."), []);
+  });
+
   it("reads markdown sections, drops code, templates, quotes and prompt-injection", () => {
     const body = [
       "## Motivation",

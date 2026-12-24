@@ -54,6 +54,9 @@ Rejected:
 > "explicitly delete maxAge instead of setting as undefined" (Jon Church, commit)
 ```
 
+More like it: [seven lines you'd delete, and the reason you shouldn't](https://ctrlwhy.web.app/lines), from Gin,
+requests, Express, Koa, jQuery and Preact.
+
 And if you add back a package they removed:
 
 ```text

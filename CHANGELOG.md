@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A sentence that opens with "Since ..." now counts as a reason, unless it is a date or a version ("Since v2.0, ...").
+
 ## 0.4.1 (2026-12-24)
 
 - On npm: `npm install -g ctrlwhy`, or `npm install ctrlwhy` to build on it.
