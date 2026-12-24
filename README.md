@@ -2,6 +2,10 @@
 <h1 align="center">Ctrl+Why</h1>
 <p align="center"><b>Ctrl+Z undoes. Ctrl+Y redoes. Ctrl+Why tells you why.</b></p>
 <p align="center">
+  <a href="https://www.npmjs.com/package/ctrlwhy"><img src="https://img.shields.io/npm/v/ctrlwhy" alt="npm version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/DhanushKenkiri/ctrlwhy" alt="MIT license"></a>
+</p>
+<p align="center">
   <a href="https://marketplace.visualstudio.com/items?itemName=AvethAI.aveth-code">VS Code extension</a> ·
   <a href="#command-line">Command line</a> ·
   <a href="#your-coding-agent">Coding agents</a> ·
@@ -68,11 +72,14 @@ Most reasons live in pull requests. Set `GITHUB_TOKEN` or run `gh auth login`, t
 ctrlwhy connect cursor     # or codex, windsurf, vscode (Copilot), agents (AGENTS.md)
 ```
 
-The agent asks why before it edits a file, and checks its change before it commits. For any other MCP client, the
-server is `ctrlwhy mcp` over stdio:
+The agent asks why before it edits a file, and checks its change before it commits.
+
+Only want the MCP server? Nothing to install first:
+
+[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=ctrlwhy&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImN0cmx3aHkiLCJtY3AiXX0=)
 
 ```json
-{ "mcpServers": { "ctrlwhy": { "command": "ctrlwhy", "args": ["mcp"] } } }
+{ "mcpServers": { "ctrlwhy": { "command": "npx", "args": ["-y", "ctrlwhy", "mcp"] } } }
 ```
 
 ### Pull requests
