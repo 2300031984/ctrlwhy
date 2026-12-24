@@ -8,9 +8,18 @@ import { envVar } from "./util";
 
 export type GitLabTokenSource = "env" | "git-credential" | "none";
 
-/** gitlab.com and self-hosted GitLab hosts such as gitlab.example.com. */
+/** gitlab.com and self-hosted GitLab hosts such as gitlab.example.com. Says where to look, not who to trust. */
 export function isGitLabHost(host: string): boolean {
   return host === "gitlab.com" || host.includes("gitlab");
+}
+
+/**
+ * A token from the environment does not say which server it belongs to, and anyone can call a server "gitlab.something"
+ * and get a repository on it cloned. So it only goes to gitlab.com, or to the host the user (or GitLab CI) named.
+ */
+function ownsToken(host: string): boolean {
+  const named = envVar("GITLAB_HOST") || process.env.GITLAB_HOST || process.env.CI_SERVER_HOST;
+  return host === (named ? named.trim().replace(/^https?:\/\//i, "").replace(/[:/].*$/, "").toLowerCase() : "gitlab.com");
 }
 
 function run(cmd: string, args: string[], input?: string): Promise<string> {
@@ -22,7 +31,7 @@ function run(cmd: string, args: string[], input?: string): Promise<string> {
 
 export async function findGitLabToken(host: string, allowGitCredential: boolean): Promise<{ token?: string; source: GitLabTokenSource }> {
   const env = envVar("GITLAB_TOKEN") || process.env.GITLAB_TOKEN || process.env.GL_TOKEN;
-  if (env) return { token: env.trim(), source: "env" };
+  if (env && ownsToken(host)) return { token: env.trim(), source: "env" };
   if (allowGitCredential) {
     const out = await run("git", ["credential", "fill"], `protocol=https\nhost=${host}\n\n`);
     const m = out.match(/^password=(.+)$/m);
@@ -52,7 +61,8 @@ export class GitLab {
         headers: {
           accept: "application/json",
           "user-agent": "ctrlwhy-cli",
-          ...(this.token ? { "private-token": this.token } : {}),
+          // Not "private-token": fetch drops authorization when a redirect leaves the host, but would pass that one on.
+          ...(this.token ? { authorization: `Bearer ${this.token}` } : {}),
         },
       });
       if (res.status === 404 || res.status === 410 || res.status === 422) return null;
@@ -60,6 +70,7 @@ export class GitLab {
         const retry = Number(res.headers.get("retry-after") || 0);
         throw new RateLimited(new Date(Date.now() + (retry > 0 ? retry * 1000 : 600_000)).toISOString(), "GitLab");
       }
+      if (res.status === 401 && !this.token) return null; // GitLab wants a token for discussions, even on public projects
       if (res.status === 401) throw new Error("GitLab rejected the token (401). Check CTRLWHY_GITLAB_TOKEN / GITLAB_TOKEN.");
       if (!res.ok) return null;
       return (await res.json()) as T;

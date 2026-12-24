@@ -86,7 +86,7 @@ export async function remote(root: string): Promise<Remote | null> {
 }
 
 export function parseRemote(url: string): Remote | null {
-  const m = url.match(/^(?:https?:\/\/(?:[^@/]+@)?|ssh:\/\/(?:[^@/]+@)?|git@)([^/:]+)(?::\d+)?[/:]([^/]+)\/([^/]+?)(?:\.git)?\/?$/i);
+  const m = url.match(/^(?:https?:\/\/(?:[^@/]+@)?|ssh:\/\/(?:[^@/]+@)?|git@)([^/:]+)(?::\d+)?[/:]([^/]+(?:\/[^/]+)*)\/([^/]+?)(?:\.git)?\/?$/i);
   if (!m) return null;
   const host = m[1].toLowerCase();
   return { host, owner: m[2], repo: m[3], webBase: `https://${host}/${m[2]}/${m[3]}`, isGitHub: host === "github.com" || host.endsWith(".ghe.com") };

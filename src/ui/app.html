@@ -187,7 +187,7 @@
   function decisionCard(d) {
     const head = h("div", { class: "meta" },
       h("span", { class: "chip" }, d.kind),
-      d.pr ? h("a", { onclick: () => openLink(d.url) }, "PR #" + d.pr) : h("a", { onclick: () => openLink(d.url) }, (d.commits[0] || "").slice(0, 7)),
+      d.pr ? h("a", { onclick: () => openLink(d.url) }, (/\/merge_requests\/\d/.test(d.url || "") ? "MR !" : "PR #") + d.pr) : h("a", { onclick: () => openLink(d.url) }, (d.commits[0] || "").slice(0, 7)),
       h("span", null, day(d.at)),
       h("span", null, "decided by " + d.decidedBy.name + (d.decidedBy.how !== "author" ? " (" + d.decidedBy.how + ")" : "")),
       d.revertedBy ? h("span", { class: "chip warn" }, "reverted") : null,

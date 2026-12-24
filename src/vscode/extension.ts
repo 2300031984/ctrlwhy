@@ -14,7 +14,7 @@ import * as G from "../core/git";
 import { setSelf } from "../self";
 import { api } from "../ui/api";
 import { appHtml, startUi } from "../ui/server";
-import { VERSION, ago, clip, ctrlwhyHome, day } from "../core/util";
+import { VERSION, ago, clip, ctrlwhyHome, day, prRef } from "../core/util";
 
 let mem: Memory | null = null;
 let ctx: vscode.ExtensionContext;
@@ -209,7 +209,7 @@ const SOURCE: Record<string, string> = { commit: "commit", pr: "pull request", r
 const esc = (t: string) => t.replace(/\s+/g, " ").trim().replace(/[\\`*_{}[\]()#+\-!~<>|$]/g, "\\$&");
 function hoverMarkdown(d: Decision, l: { sha: string; author: string; at: string }): vscode.MarkdownString {
   const by = `decided by ${d.decidedBy.name}${d.decidedBy.how !== "author" ? ` (${d.decidedBy.how})` : ""}${d.approvedBy?.length ? `, approved by ${d.approvedBy.join(", ")}` : ""}`;
-  const ref = d.pr ? `PR #${d.pr}` : d.commits[0]?.slice(0, 7) || "";
+  const ref = d.pr ? prRef(d) : d.commits[0]?.slice(0, 7) || "";
   const out = [`$(history) **${esc(d.title)}** · ${esc(`${by}, ${day(d.at)} · ${ref}${l.sha !== d.commits[0] ? ` · line last changed in ${l.sha.slice(0, 7)}, ${ago(l.at)}` : ""}`)}`];
   const part = (label: string, qs: Quote[], n: number) => qs.slice(0, n).forEach((x, i) =>
     out.push(`${i ? "" : `**${label}:** `}"${esc(clip(x.text, 300))}" — *${esc([x.author, SOURCE[x.source] || x.source].filter(Boolean).join(", "))}*`));
@@ -298,7 +298,7 @@ async function runCheck(notify: boolean): Promise<void> {
     } catch { /* deleted file */ }
     const d = new vscode.Diagnostic(range, f.message, f.level === "block" ? vscode.DiagnosticSeverity.Error : f.level === "warn" ? vscode.DiagnosticSeverity.Warning : vscode.DiagnosticSeverity.Information);
     d.source = "Ctrl+Why";
-    if (f.decision?.url) d.code = { value: f.decision.pr ? `PR #${f.decision.pr}` : f.decision.commits[0].slice(0, 7), target: vscode.Uri.parse(f.decision.url) };
+    if (f.decision?.url) d.code = { value: f.decision.pr ? prRef(f.decision) : f.decision.commits[0].slice(0, 7), target: vscode.Uri.parse(f.decision.url) };
     byFile.set(uri.toString(), [...(byFile.get(uri.toString()) || []), d]);
   }
   for (const [u, ds] of byFile) diagnostics.set(vscode.Uri.parse(u), ds);

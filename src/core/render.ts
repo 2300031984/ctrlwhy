@@ -2,17 +2,18 @@
 // every token they read, so each block says the decision, the exact reason, and where it came from.
 import type { ContextAnswer, SearchHit, WhyAnswer } from "./memory";
 import type { Decision, Quote, Rule, SessionSummary } from "./types";
-import { ago, clip, day } from "./util";
+import { ago, clip, day, prRef } from "./util";
 
 const SRC: Record<string, string> = { commit: "commit", pr: "PR", review: "review", comment: "comment", issue: "issue", agent: "agent", user: "user", session: "session" };
 
 export function q(quote: Quote, max = 260): string {
-  const who = [quote.author, SRC[quote.source] || quote.source].filter(Boolean).join(", ");
+  const kind = quote.source === "pr" && /\/merge_requests\/\d/.test(quote.url || "") ? "MR" : SRC[quote.source] || quote.source;
+  const who = [quote.author, kind].filter(Boolean).join(", ");
   return `> "${clip(quote.text, max)}" (${who})`;
 }
 
 export function decisionLine(d: Decision): string {
-  const bits = [d.kind, d.pr ? `PR #${d.pr}` : `${d.commits[0]?.slice(0, 7)}`, day(d.at)];
+  const bits = [d.kind, d.pr ? prRef(d) : `${d.commits[0]?.slice(0, 7)}`, day(d.at)];
   return `**${d.title}** (${bits.join(" · ")})`;
 }
 

@@ -27,17 +27,20 @@ const SIGNIFICANT = (l: string) => {
 const norm = (l: string) => l.trim().replace(/\s+/g, " ").replace(/[;,]+$/, "").replace(/'/g, '"').replace(/\s*([(){}[\],:])\s*/g, "$1");
 const MANIFEST = /(?:^|\/)(?:package\.json|requirements[^/]*\.txt|pyproject\.toml|go\.mod|Cargo\.toml|Gemfile|composer\.json|pom\.xml|build\.gradle(?:\.kts)?)$/;
 
-function depName(line: string): string | null {
+/** The dependency a manifest line names, if it names one. */
+function depName(line: string, file: string): string | null {
   const t = line.trim();
-  return (
-    t.match(/^"(@?[\w./-]+)"\s*:\s*"[~^<>=*\d]/) ||
-    t.match(/^([A-Za-z0-9_.-]+)\s*(?:==|>=|~=|<=|>|<|\[)/) ||
-    t.match(/^(?:require\s+)?([\w./-]+)\s+v\d/) ||
-    t.match(/^([\w-]+)\s*=\s*["{]/) ||
-    t.match(/^gem\s+["']([\w-]+)["']/) ||
-    t.match(/^<artifactId>([\w.-]+)<\/artifactId>$/) ||
-    t.match(/^(?:implementation|api|compileOnly|runtimeOnly|testImplementation|testCompileOnly|testRuntimeOnly|annotationProcessor|kapt|ksp|classpath)\s*\(?\s*["']([\w.-]+:[\w.-]+)(?::[^"']*)?["']/)
-  )?.[1] || null;
+  // Maven: the artifactId is the name a dependency is known by in the file.
+  if (/pom\.xml$/.test(file)) return t.match(/<artifactId>\s*([\w.-]+)\s*<\/artifactId>/)?.[1] || null;
+  if (/\.gradle(?:\.kts)?$/.test(file)) {
+    // implementation 'group:artifact:version', whatever the configuration is called, also inside platform(...).
+    const s = t.match(/^[A-Za-z_][\w.]*\s*\(?\s*(?:(?:platform|enforcedPlatform|testFixtures)\s*\(\s*)?["']([\w.-]+:[\w.-]+)(?::[^"'\s]*)?["']/);
+    if (s) return s[1];
+    // group: 'g', name: 'a' (Groovy) or group = "g", name = "a" (Kotlin).
+    const m = t.match(/\bgroup\s*[:=]\s*["']([\w.-]+)["']\s*,\s*name\s*[:=]\s*["']([\w.-]+)["']/);
+    return m ? `${m[1]}:${m[2]}` : null;
+  }
+  return (t.match(/^"(@?[\w./-]+)"\s*:\s*"[~^<>=*\d]/) || t.match(/^([A-Za-z0-9_.-]+)\s*(?:==|>=|~=|<=|>|<|\[)/) || t.match(/^(?:require\s+)?([\w./-]+)\s+v\d/) || t.match(/^([\w-]+)\s*=\s*["{]/) || t.match(/^gem\s+["']([\w-]+)["']/))?.[1] || null;
 }
 
 /** The lines a coding agent's edit would add, from the tool's own input (Edit, MultiEdit, Write, NotebookEdit). */
@@ -66,8 +69,8 @@ export async function checkEdit(mem: Memory, rel: string, added: string[]): Prom
 
 /** The commit that took a dependency out of a manifest for the last time, if one did. */
 async function removalOf(mem: Memory, ref: string, file: string, name: string): Promise<string | null> {
-  for (const sha of await G.touchedText(mem.root, ref, file, file.endsWith(".json") ? `"${name}"` : name)) {
-    if ((await G.removedLines(mem.root, sha, file)).some((l) => depName(l) === name)) return sha;
+  for (const sha of await G.touchedText(mem.root, ref, file, file.endsWith(".json") ? `"${name}"` : name.split(":").pop()!)) {
+    if ((await G.removedLines(mem.root, sha, file)).some((l) => depName(l, file) === name)) return sha;
   }
   return null;
 }
@@ -125,9 +128,9 @@ export async function check(mem: Memory, o: CheckOptions = {}): Promise<CheckRep
     }
     // 3. A dependency that was taken out, added again. Git knows when it left, whatever the commit was called.
     if (MANIFEST.test(f.path)) {
-      const had = new Set((await G.linesAt(mem.root, start, f.path)).map(depName));
+      const had = new Set((await G.linesAt(mem.root, start, f.path)).map((l) => depName(l, f.path)));
       for (const [i, l] of f.added.entries()) {
-        const name = depName(l);
+        const name = depName(l, f.path);
         if (!name || had.has(name)) continue; // new to the file, not a version bump or a move within it
         const sha = await removalOf(mem, start, f.path, name);
         if (!sha) continue;

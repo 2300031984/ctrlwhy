@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **GitLab.** Merge requests, their discussions, approvals and closed issues are read like pull requests, on gitlab.com
+  and on your own server. Thanks to [@llnzfr](https://github.com/llnzfr) (#8).
+- **Reasons written in Spanish** are found too. Thanks to [@llnzfr](https://github.com/llnzfr) (#7).
+- **Maven and Gradle.** `check` notices when a dependency someone took out of `pom.xml` or `build.gradle` comes back.
+  Thanks to [@Rynia](https://github.com/Rynia) (#5), with ideas from [@llnzfr](https://github.com/llnzfr) (#6).
 - A sentence that opens with "Since ..." now counts as a reason, unless it is a date or a version ("Since v2.0, ...").
 
 ## 0.4.1 (2026-12-24)

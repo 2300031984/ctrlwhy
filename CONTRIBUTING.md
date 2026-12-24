@@ -28,7 +28,7 @@ To try the extension, run `npm run build` and then `code --extensionDevelopmentP
 | | |
 |---|---|
 | `src/core/reader.ts` | Finds the sentences that give a reason. Most accuracy fixes go here. |
-| `src/core/git.ts`, `github.ts` | Read the history |
+| `src/core/git.ts`, `github.ts`, `gitlab.ts` | Read the history |
 | `src/core/memory.ts` | Answers why, context, search and history |
 | `src/core/guard.ts` | `check` |
 | `src/core/tools.ts`, `src/mcp/server.ts` | What agents can ask |
@@ -38,5 +38,5 @@ To try the extension, run `npm run build` and then `code --extensionDevelopmentP
 ## Three rules
 
 1. **Quotes are exact.** Never rewrite, shorten or generate a reason. If none was written, say so.
-2. **No runtime dependencies**, and nothing leaves the machine except reads from GitHub.
+2. **No runtime dependencies**, and nothing leaves the machine except reads from GitHub and GitLab.
 3. **A fix comes with a test** that fails without it.

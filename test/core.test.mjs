@@ -64,6 +64,13 @@ describe("reading reasons from text", () => {
     for (const q of [...r.why, ...r.rejected, ...r.constraints]) assert.ok(text.includes(q.text), `not exact: ${q.text}`);
   });
 
+  it("does not mistake English for Spanish", () => {
+    const asks = (text) => A.reasons([{ source: "commit", ref: "x", text: `Title of the change\n\n${text}` }]).constraints.length;
+    assert.equal(asks("No use of the old parser is left in the tree."), 0);
+    assert.equal(asks("The helper stayed around, but there is no use for it any more."), 0);
+    assert.equal(asks("Nunca use el parser viejo en el servidor."), 1);
+  });
+
   it("does not turn a plain Spanish description into a reason", () => {
     const r = A.reasons([{ source: "commit", ref: "x", text: "Cambiar la caché\n\nLa caché se guarda en memoria y se limpia al desplegar." }]);
     assert.equal(r.why.length, 0);
@@ -368,6 +375,21 @@ describe("learning from agent sessions", () => {
     assert.ok(!about["jackson-databind"] && !about["org.slf4j:slf4j-api"] && !about["junit-jupiter"] && !about["ch.qos.logback:logback-classic"]);
   });
 
+  it("reads the other ways Gradle names a dependency, and leaves its settings alone", async () => {
+    const repo = makeRepo();
+    const file = (lines) => repo.write("app/build.gradle.kts", `plugins { java }\n${lines.join("\n")}\n`);
+    const old = ['version = "1.0"', 'implementation(platform("org.springframework.boot:spring-boot-dependencies:3.2.0"))', 'integrationTestImplementation("org.testcontainers:postgresql:1.19.0")', 'runtimeOnly(group = "org.postgresql", name = "postgresql", version = "42.7.0")'];
+    file(old);
+    repo.commit("Add the database tests");
+    file([]);
+    repo.commit("Drop the database tests\n\nThey took nine minutes because every run started a container.", "Bob");
+    const mem = await A.Memory.open(repo.dir, { github: "off" });
+    await mem.sync();
+    file(old);
+    const back = (await A.check(mem)).findings.filter((f) => /^Adds back/.test(f.message)).map((f) => f.line).sort();
+    assert.deepEqual(back, ["org.postgresql:postgresql", "org.springframework.boot:spring-boot-dependencies", "org.testcontainers:postgresql"]);
+  });
+
   it("takes an instruction for later changes, not a description of this one", () => {
     const asks = (text) => A.reasons([{ text: `Title of the change\n\n${text}`, source: "commit", ref: "x", author: "A", at: "2026-01-01" }]).constraints.map((q) => q.text);
     // From real public repositories: these describe the change or the code.
@@ -471,7 +493,7 @@ describe("reading merge requests from GitLab", () => {
   it("maps merge requests, discussions, approvals and closed issues", async () => {
     const original = globalThis.fetch;
     const seen = [];
-    globalThis.fetch = async (url, init) => { seen.push({ url: String(url), token: init.headers["private-token"] }); return routes(url); };
+    globalThis.fetch = async (url, init) => { seen.push({ url: String(url), token: init.headers.authorization }); return routes(url); };
     try {
       const gl = new A.GitLab(remote, "glpat-test");
       const pr = await gl.pullRequest(7);
@@ -496,7 +518,7 @@ describe("reading merge requests from GitLab", () => {
       assert.ok(pr.fetchedAt);
       assert.deepEqual(await gl.prsForCommit("abc123"), [7]);
       assert.deepEqual(await gl.recentMergedPrs(1), [7]);
-      assert.ok(seen.every((s) => s.token === "glpat-test"), "every call sends the private token");
+      assert.ok(seen.every((s) => s.token === "Bearer glpat-test"), "every call sends the token");
       const d = A.readPullRequest(pr, []);
       assert.match(d.why.map((q) => q.text).join(" "), /RabbitMQ needed a node we had to patch by hand/);
       assert.ok(d.constraints.some((q) => /Do not add a second consumer group/.test(q.text)));
@@ -505,6 +527,40 @@ describe("reading merge requests from GitLab", () => {
       assert.deepEqual(d.issues, [12]);
       assert.equal(d.url, pr.url);
     } finally { globalThis.fetch = original; }
+  });
+
+  it("sends the environment's token only to gitlab.com or the host the user named", async () => {
+    const names = ["CTRLWHY_GITLAB_TOKEN", "CTRLWHY_GITLAB_HOST", "GITLAB_HOST", "CI_SERVER_HOST"];
+    const before = names.map((n) => process.env[n]);
+    try {
+      for (const n of names) delete process.env[n];
+      process.env.CTRLWHY_GITLAB_TOKEN = "glpat-test";
+      assert.equal((await A.findGitLabToken("gitlab.com", false)).token, "glpat-test");
+      assert.equal((await A.findGitLabToken("gitlab.evil.example", false)).token, undefined);
+      process.env.GITLAB_HOST = "https://gitlab.acme.example:8443/";
+      assert.equal((await A.findGitLabToken("gitlab.acme.example", false)).token, "glpat-test");
+      assert.equal((await A.findGitLabToken("gitlab.com", false)).token, undefined);
+    } finally { names.forEach((n, i) => { if (before[i] === undefined) delete process.env[n]; else process.env[n] = before[i]; }); }
+  });
+
+  it("still reads a public merge request without a token, though GitLab hides the discussion", async () => {
+    const original = globalThis.fetch;
+    globalThis.fetch = async (url) => (/discussions/.test(String(url)) ? json({ message: "401 Unauthorized" }, 401) : routes(url));
+    try {
+      const pr = await new A.GitLab(remote).pullRequest(7);
+      assert.equal(pr.title, "Switch the queue to SQS");
+      assert.equal(pr.comments.length, 0);
+      globalThis.fetch = async () => json({ message: "401 Unauthorized" }, 401);
+      await assert.rejects(() => new A.GitLab(remote, "expired").pullRequest(7), /rejected the token/);
+    } finally { globalThis.fetch = original; }
+  });
+
+  it("reads projects that live in subgroups", () => {
+    for (const url of ["https://gitlab.com/acme/platform/billing.git", "git@gitlab.com:acme/platform/billing.git", "ssh://git@gitlab.com:22/acme/platform/billing.git"]) {
+      const r = A.parseRemote(url);
+      assert.deepEqual([r.host, r.owner, r.repo], ["gitlab.com", "acme/platform", "billing"], url);
+    }
+    assert.deepEqual([A.parseRemote("git@github.com:expressjs/express.git").owner, A.parseRemote("https://github.com/expressjs/express").repo], ["expressjs", "express"]);
   });
 
   it("says when GitLab rate-limits, with the reset time", async () => {
@@ -520,7 +576,7 @@ describe("reading merge requests from GitLab", () => {
     const original = globalThis.fetch;
     const env = { github: process.env.CTRLWHY_GITHUB, gitlab: process.env.CTRLWHY_GITLAB_TOKEN };
     globalThis.fetch = async (url, init) => {
-      assert.equal(init.headers["private-token"], "glpat-test");
+      assert.equal(init.headers.authorization, "Bearer glpat-test");
       return routes(url);
     };
     process.env.CTRLWHY_GITHUB = "auto";
@@ -559,6 +615,23 @@ describe("reading merge requests from GitLab", () => {
     const commits = Object.values(mem.store.commits());
     assert.deepEqual(commits.find((c) => c.subject.startsWith("Merge branch")).prs, [21]);
     assert.deepEqual(commits.find((c) => c.subject === "Bump x (!22)").prs, [22]);
+  });
+
+  it("names and links a merge request the way GitLab does, also from commits alone", async () => {
+    const repo = makeRepo();
+    repo.git(["remote", "set-url", "origin", "https://gitlab.com/acme/platform/billing.git"]);
+    repo.git(["checkout", "-q", "-b", "sqs"]);
+    repo.write("src/pay.ts", "export const retries = 1;\n");
+    repo.commit("Retry once", "Ana");
+    repo.git(["checkout", "-q", "-"]);
+    repo.git(["merge", "-q", "--no-ff", "sqs", "-m", "Merge branch 'sqs' into 'main'\n\nRetry a payment only once\n\nThe bank blocks the card because a third try looks like fraud.\n\nSee merge request acme/platform/billing!7"]);
+    const mem = await A.Memory.open(repo.dir, { github: "off" });
+    await mem.sync();
+    const d = mem.decision("pr:7");
+    assert.equal(d.title, "Retry a payment only once");
+    assert.equal(d.url, "https://gitlab.com/acme/platform/billing/-/merge_requests/7");
+    assert.match(A.renderDecision(d), /MR !7/);
+    assert.doesNotMatch(A.renderDecision(d), /PR #7/);
   });
 
   it("keeps GitLab off the network when CTRLWHY_GITHUB is off", async () => {

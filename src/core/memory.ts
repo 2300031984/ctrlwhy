@@ -5,7 +5,7 @@ import * as path from "node:path";
 import * as G from "./git";
 import { GitHub, RateLimited, findToken, type TokenSource } from "./github";
 import { GitLab, findGitLabToken, isGitLabHost, type GitLabTokenSource } from "./gitlab";
-import { cleanTitle, isCarrier, readCommit, readPullRequest, type PullRequest, type Text, reasons } from "./reader";
+import { cleanTitle, isCarrier, isPrMerge, readCommit, readPullRequest, type PullRequest, type Text, reasons } from "./reader";
 import { Index, type Doc } from "./search";
 import { Store, STORE_VERSION } from "./store";
 import type { Decision, FileIndex, Quote, RepoState, Rule } from "./types";
@@ -200,7 +200,7 @@ export class Memory {
       const pr = this.store.pr(n);
       if (pr) { out[`pr:${n}`] = readPullRequest(pr, list, web); continue; }
       // Offline: the merge or squash commit carries the pull request's title and description.
-      const head = list.find((c) => /\(#\d+\)\s*$/.test(c.subject) || c.subject.startsWith("Merge pull request")) || list[0];
+      const head = list.find((c) => /\([#!]\d+\)\s*$/.test(c.subject) || isPrMerge(c)) || list[0];
       const d = readCommit(head, web, list.filter((c) => c !== head));
       if (d) out[d.id] = d;
     }

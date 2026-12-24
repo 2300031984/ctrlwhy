@@ -2,6 +2,7 @@
 // reviews, comments and linked issues. Nothing is generated: every reason is an exact quote.
 import type { CommitMeta } from "./git";
 import type { Decision, DecisionKind, Quote, SourceType } from "./types";
+import { isGitLabHost } from "./gitlab";
 import { words } from "./util";
 
 export interface Text { source: SourceType; ref: string; author?: string; at?: string; url?: string; text: string; bot?: boolean }
@@ -50,6 +51,7 @@ const CONSTRAINT_EN = new RegExp(String.raw`\b(?:do not|don'?t|never|must(?: not
 
 // Spanish cues, as separate expressions joined with the English ones. No trailing \b here: accented letters are not
 // word characters in JavaScript, so "causó." or "descarté" would fail a \b check; a letter lookahead replaces it.
+// "no use" is left out on purpose: "there is no use for this" is English.
 const WHY_ES = /\b(?:porque|ya que|puesto que|dado que|debido a|a causa de|gracias a|por (?:este|ese|aquel) motivo|por (?:esta|esa) causa|por eso|por esto|para (?:evitar|prevenir|impedir|corregir|arreglar|reducir|mejorar|permitir|habilitar|soportar|asegurar|garantizar|mantener|manejar|simplificar|acelerar|que no)|con el fin de|con el objetivo de|de modo que|de manera que|de forma que|de lo contrario|en caso de|de otro modo|ya no (?:se usa|se necesita|es necesario|hace falta|se mantiene)|no hace falta|(?:es|era|fue|son|eran) (?:demasiado|muy) (?:lento|lenta|lentos|lentas|caro|caros|cara|caras|grande|complejo|compleja|frágil)|(?:causó|causaba|rompió|rompía|provocó|provocaba|fijó|corrigió))(?![a-záéíóúñü])/i;
 
 const REJECTED_ES = /\b(?:en vez de|en lugar de|en favor de|(?:una|la|otra|alguna|las|otras|posibles?) alternativas?|alternativas? (?:consideradas?|descartadas?|posibles?)|descart(?:amos|aron|ado|ada|ando|é)|rechaz(?:amos|aron|ado|ada|é)|consideramos|evaluamos|exploramos|pensamos en|nos quedamos con|preferimos|elegimos|escogimos|desventajas?|contrapartida|no (?:vale|merece) la pena|(?:cambiamos|cambiar|migramos|migrar) de [^.]{0,40} a)(?![a-záéíóúñü])/i;
@@ -66,13 +68,13 @@ const CONSTRAINT = new RegExp(`${CONSTRAINT_EN.source}|${CONSTRAINT_ES.source}`,
 const VERB = String.raw`(?!\w+(?:s|ed|ing)\b)[a-z][\w-]*`;
 const ASKS_AT_START = new RegExp(String.raw`^(?:(?:please|also|so|but|and|note(?: that)?|important|warning|nb|caution)[\s:,!]+)*(?:(?:do not|don'?t|never|always) ${VERB}|must(?: not)? |` +
   String.raw`make sure|be (?:very )?careful|beware|watch out|only (?:use|call|run|ever)\b|keep\b.*\b(?:until|unless|even if|in sync)\b|` +
-  String.raw`(?:no|nunca) (?:agregues|añadas|uses|use|llames|llame|ejecutes|ejecute|cambies|cambie|modifiques|modifique|borres|borre|elimines|elimine|quites|quite|toques|toque)\b|ten en cuenta\b|no olvides\b|hay que \w+|siempre (?:usa|use|mantén|llama)\b)`, "i");
+  String.raw`(?:nunca use|(?:no|nunca) (?:agregues|añadas|uses|llames|llame|ejecutes|ejecute|cambies|cambie|modifiques|modifique|borres|borre|elimines|elimine|quites|quite|toques|toque))\b|ten en cuenta\b|no olvides\b|hay que \w+|siempre (?:usa|use|mantén|llama)\b)`, "i");
 const ASKS = new RegExp(String.raw`[;:,\u2013\u2014-]\s+(?:(?:so|and|but|please) )?(?:(?:do not|don'?t|never|always) ${VERB}|make sure\b|be careful\b)|\bplease (?:do not|don'?t|never|always|keep|make sure)\b|` +
   String.raw`\bmust(?: not| never| always)? (?!have\b|had\b)\w+|\bmustn'?t\b|\b(?:should (?:not|never|always)|shouldn'?t) (?!have\b|be (?:a |an |any )?(?:problem|issue|needed|necessary|possible))\w+|` +
   String.raw`\b(?:you|callers?|consumers?|developers?|maintainers?|contributors?|anyone|everyone|(?:future|later|new|any|all|every) [\w-]+)\b[^.]{0,40}\b(?:should|needs? to|ha(?:s|ve) to)\b|` +
   String.raw`\bif (?:you|anyone|someone|we) (?:ever )?(?:change|remove|add|touch|update|edit|rename|move|bump|upgrade|reintroduce|re-?enable)\b|` +
   String.raw`\bbefore (?:changing|removing|adding|touching|updating|upgrading|bumping|reintroducing|re-?enabling)\b|\b(?:watch out|beware|gotcha|caveat)\b|` +
-  String.raw`\b(?:no|nunca) (?:agregues|añadas|uses|use|llames|llame|ejecutes|ejecute|cambies|cambie|modifiques|modifique|borres|borre|elimines|elimine|quites|quite|toques|toque)\b|` +
+  String.raw`\b(?:nunca use|(?:no|nunca) (?:agregues|añadas|uses|llames|llame|ejecutes|ejecute|cambies|cambie|modifiques|modifique|borres|borre|elimines|elimine|quites|quite|toques|toque))\b|` +
   String.raw`\bten en cuenta\b|\bno olvides\b|\bhay que \w+\b`, "i");
 
 const STANCE: Array<[Decision["stance"], RegExp]> = [
@@ -242,8 +244,17 @@ export function kindOf(subject: string, files: string[] = []): DecisionKind {
   return "change";
 }
 
+/** A merge commit whose body opens with the title of what it merged, as GitHub and GitLab write them. */
+export function isPrMerge(c: CommitMeta): boolean {
+  return c.subject.startsWith("Merge pull request") || /^See merge request \S+!\d+\s*$/m.test(c.body);
+}
+
+function prUrl(web: string, n: number): string {
+  return isGitLabHost(web.replace(/^https?:\/\//, "").split("/")[0]) ? `${web}/-/merge_requests/${n}` : `${web}/pull/${n}`;
+}
+
 export function cleanTitle(subject: string): string {
-  return subject.replace(CONVENTIONAL, "").replace(/\s*\(#\d+\)\s*$/, "").replace(/^Merge pull request #\d+ from \S+\s*/, "").trim() || subject.trim();
+  return subject.replace(CONVENTIONAL, "").replace(/\s*\([#!]\d+\)\s*$/, "").replace(/^Merge pull request #\d+ from \S+\s*/, "").trim() || subject.trim();
 }
 
 const TRIVIAL = /^(?:wip|tmp|temp|test|testing|fix typo|typos?|lint|linting|format(?:ting)?|prettier|bump version|release|v?\d+\.\d+\.\d+.*|update readme|minor|minor fixes|cleanup|clean up|fixup! .*|squash! .*|amend|oops|\.+|update|updates|changes|misc|stuff|save|commit|initial commit|first commit|init)$/i;
@@ -293,7 +304,7 @@ export function readCommit(c: CommitMeta, web?: string, extraCommits: CommitMeta
   const files = [...new Set(all.flatMap((x) => x.files.map((f) => f.path)))];
   return {
     id: c.prs[0] ? `pr:${c.prs[0]}` : `c:${c.sha.slice(0, 12)}`,
-    title: cleanTitle(c.subject.startsWith("Merge pull request") && c.body ? c.body.split("\n")[0] : c.subject),
+    title: cleanTitle(isPrMerge(c) && c.body ? c.body.split("\n")[0] : c.subject),
     kind,
     why: r.why, rejected: r.rejected, constraints: r.constraints, context: r.context.length ? r.context : undefined, stance: r.stance, stanceQuote: r.stanceQuote,
     decidedBy: { name: c.author, how: "author" },
@@ -303,7 +314,7 @@ export function readCommit(c: CommitMeta, web?: string, extraCommits: CommitMeta
     issues: c.issues.length ? c.issues : undefined,
     files: files.slice(0, 300),
     reverts: c.reverts,
-    url: c.prs[0] && web ? `${web}/pull/${c.prs[0]}` : commitUrl(web, c.sha),
+    url: c.prs[0] && web ? prUrl(web, c.prs[0]) : commitUrl(web, c.sha),
     score: score(r, bodyWords > 0),
     origin: "git",
   } as Decision;

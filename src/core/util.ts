@@ -7,6 +7,11 @@ import * as path from "node:path";
 declare const __CTRLWHY_VERSION__: string;
 export const VERSION: string = typeof __CTRLWHY_VERSION__ !== "undefined" ? __CTRLWHY_VERSION__ : "0.0.0-dev";
 
+/** How the site it lives on writes it: "PR #7" on GitHub, "MR !7" on GitLab. */
+export function prRef(d: { pr?: number; url?: string }): string {
+  return /\/merge_requests\/\d/.test(d.url || "") ? `MR !${d.pr}` : `PR #${d.pr}`;
+}
+
 /** An environment setting: CTRLWHY_<name>, or the AVETH_<name> that older versions read. */
 export function envVar(name: string): string | undefined {
   return process.env[`CTRLWHY_${name}`] || process.env[`AVETH_${name}`] || undefined;

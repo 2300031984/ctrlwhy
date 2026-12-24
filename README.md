@@ -16,7 +16,7 @@
 Every codebase has a line that looks wrong and is there for a reason. Someone deletes it, or an AI agent "cleans it
 up", and the old bug is back.
 
-Ctrl+Why reads your git history and pull requests and shows the decision behind any line: why it was made, what was
+Ctrl+Why reads your git history and pull requests, on GitHub or GitLab, and shows the decision behind any line: why it was made, what was
 rejected and who decided, in the exact words they wrote. Before you commit, it warns you if the change undoes one.
 
 ![Hovering a line in VS Code shows the decision behind it, why it was made and what was rejected](https://ctrlwhy.web.app/img/why-this-line.jpg)
@@ -67,7 +67,8 @@ $ ctrlwhy check
 
 (Shortened to fit. The first run on Express takes about 15 seconds, after that it is instant.)
 
-Most reasons live in pull requests. Set `GITHUB_TOKEN` or run `gh auth login`, then `ctrlwhy sync --github`.
+Most reasons live in pull requests. On GitHub, set `GITHUB_TOKEN` or run `gh auth login`. On GitLab, set `GITLAB_TOKEN`
+(and `GITLAB_HOST` for your own server). Then run `ctrlwhy sync --github`.
 
 ### Your coding agent
 
@@ -136,8 +137,7 @@ drops into any function-calling loop. See the [API](docs/api.md) and the [exampl
 That also means it is only as good as your history. On a repo where every commit says "fix", there is not much to
 find.
 
-Everything is stored in `~/.ctrlwhy`. GitHub and GitLab are read only, with your own token, which is never written to disk:
-`GITHUB_TOKEN` (or `gh auth`) for pull requests, `GITLAB_TOKEN` (or `CTRLWHY_GITLAB_TOKEN`) for merge requests.
+Everything is stored in `~/.ctrlwhy`. GitHub and GitLab are read only, with your own token, which is never written to disk.
 
 ## All commands
 
@@ -161,6 +161,11 @@ Every command takes `--json`.
 
 Issues and pull requests are welcome. The most useful thing you can send is a line in a public repo where Ctrl+Why
 missed the reason or picked the wrong one. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup.
+
+Thanks to [@llnzfr](https://github.com/llnzfr) for GitLab and Spanish, and [@Rynia](https://github.com/Rynia) for Maven
+and Gradle.
+
+If it stopped you from deleting the wrong line, a star helps the next person find it.
 
 ## License
 

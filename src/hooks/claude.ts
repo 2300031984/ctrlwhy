@@ -9,7 +9,7 @@ import { hiddenFailure, isCorrection, learnFromSession, normalizeCommand, record
 import { Memory } from "../core/memory";
 import { renderDecision, renderRule } from "../core/render";
 import { runDetached } from "../self";
-import { clip, envVar, toPosix } from "../core/util";
+import { clip, envVar, prRef, toPosix } from "../core/util";
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -42,7 +42,7 @@ function stopReason(f: import("../core/guard").Finding): string {
   const d = f.decision;
   const parts = [`Ctrl+Why stopped this edit to ${f.file}. ${f.message}${/[.!?]["”']?$/.test(f.message) ? "" : "."}`];
   if (d) {
-    parts.push(`Decided by ${d.decidedBy.name} on ${d.at.slice(0, 10)}${d.pr ? ` in PR #${d.pr}` : ""}.`);
+    parts.push(`Decided by ${d.decidedBy.name} on ${d.at.slice(0, 10)}${d.pr ? ` in ${prRef(d)}` : ""}.`);
     const asks = d.constraints[0];
     if (asks && !f.message.includes(asks.text.slice(0, 40))) parts.push(`It asks: "${clip(asks.text, 220)}"`);
     const no = d.rejected[0];

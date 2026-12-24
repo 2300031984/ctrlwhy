@@ -29,7 +29,8 @@ const repo = await open("/path/to/repo");
 
 A token is taken from `GITHUB_TOKEN`, `GH_TOKEN` or the `gh` command. On GitLab (gitlab.com or a self-hosted host with
 `gitlab` in its name) merge requests, their discussions, approvals and closed issues are read with
-`CTRLWHY_GITLAB_TOKEN`, `GITLAB_TOKEN` or `GL_TOKEN`. Without a token, only a few public pull requests are read each
+`CTRLWHY_GITLAB_TOKEN`, `GITLAB_TOKEN` or `GL_TOKEN`. That token only goes to gitlab.com, unless `GITLAB_HOST` names
+your own server. Without a token, only a few public pull requests are read each
 time. It throws if `dir` is not in a git repository. What it reads is stored in `~/.ctrlwhy`, or in
 `CTRLWHY_HOME` if you set it.
 
