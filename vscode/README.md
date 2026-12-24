@@ -76,7 +76,7 @@ and history never leave your machine.
 The same tool is a command for your terminal and your pull requests (needs Node.js 18 or newer):
 
 ```bash
-npm install -g https://ctrlwhy.web.app/ctrlwhy.tgz
+npm install -g ctrlwhy
 ctrlwhy why src/db.ts:42
 ctrlwhy check            # before you commit
 ctrlwhy ci               # check every pull request in GitHub Actions

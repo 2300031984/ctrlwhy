@@ -1,6 +1,5 @@
 #!/bin/sh
 # Ctrl+Why installer for macOS and Linux. Installs the ctrlwhy command with npm (Node.js 18 or newer).
-# Same as: npm install -g https://ctrlwhy.web.app/ctrlwhy.tgz
 set -e
 echo ""
 echo "  Ctrl+Why: why is this code here?"
@@ -14,7 +13,7 @@ if [ "$major" -lt 18 ]; then
   echo "  Node.js $(node -v) is too old; Ctrl+Why needs 18 or newer." >&2
   exit 1
 fi
-npm install -g https://ctrlwhy.web.app/ctrlwhy.tgz
+npm install -g ctrlwhy
 echo ""
 echo "  Installed. Next, in a repository:"
 echo "    ctrlwhy init               read the history"

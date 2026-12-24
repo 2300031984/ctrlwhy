@@ -27,7 +27,7 @@ repo and press `Ctrl+Alt+W` on any line.
 ### Command line
 
 ```bash
-npm install -g https://ctrlwhy.web.app/ctrlwhy.tgz     # Node.js 18+
+npm install -g ctrlwhy     # Node.js 18+
 
 cd your-repo
 ctrlwhy why src/db.ts:4                # why is this line here?
@@ -97,7 +97,7 @@ If a pull request brings back something your team removed on purpose, the reason
 
 ## Use it in your own tool
 
-Install it with `npm install https://ctrlwhy.web.app/ctrlwhy.tgz`. It has types and no runtime dependencies.
+Install it with `npm install ctrlwhy`. It has types and no runtime dependencies.
 
 ```js
 import { open, check, tools } from "ctrlwhy";

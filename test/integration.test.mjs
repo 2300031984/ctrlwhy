@@ -344,7 +344,7 @@ describe("for teams: pull requests, CI and pre-commit", () => {
     const wf = fs.readFileSync(path.join(team.dir, ".github", "workflows", "ctrlwhy.yml"), "utf8");
     assert.match(wf, /ctrlwhy check --base "origin\/\$\{\{ github\.base_ref \}\}" --format github/);
     assert.match(wf, /fetch-depth: 0/);
-    assert.match(wf, /npm install -g https:\/\/ctrlwhy\.web\.app\/ctrlwhy\.tgz/, "installs without the npm registry");
+    assert.match(wf, /run: npm install -g ctrlwhy$/m, "installs the published package");
     assert.equal(run(["ci"], team.dir).status, 1);
   });
 

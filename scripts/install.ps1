@@ -1,5 +1,4 @@
 # Ctrl+Why installer for Windows. Installs the ctrlwhy command with npm (needs Node.js 18 or newer).
-# Same as: npm install -g https://ctrlwhy.web.app/ctrlwhy.tgz
 $ErrorActionPreference = "Stop"
 
 Write-Host ""
@@ -18,7 +17,7 @@ if ($major -lt 18) {
   return
 }
 
-& npm install -g https://ctrlwhy.web.app/ctrlwhy.tgz
+& npm install -g ctrlwhy
 
 Write-Host ""
 Write-Host "  Installed." -ForegroundColor Green

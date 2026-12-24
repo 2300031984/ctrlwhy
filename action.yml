@@ -26,4 +26,4 @@ runs:
         if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then echo "::error::Ctrl+Why needs the full history. Add 'fetch-depth: 0' to actions/checkout."; exit 1; fi
         set -- check --base "$BASE" --format github
         if [ "$STRICT" = "true" ]; then set -- "$@" --strict; fi
-        npx --yes --package https://ctrlwhy.web.app/ctrlwhy.tgz ctrlwhy "$@"
+        npx --yes --package ctrlwhy ctrlwhy "$@"

@@ -5,12 +5,12 @@
   "description": "Why is this code here? Decisions from git history and pull requests, quoted. Local, no API key.",
   "repository": { "url": "https://github.com/DhanushKenkiri/ctrlwhy", "source": "github" },
   "websiteUrl": "https://ctrlwhy.web.app",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "ctrlwhy",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "transport": { "type": "stdio" },
       "packageArguments": [{ "type": "positional", "value": "mcp" }]
     }

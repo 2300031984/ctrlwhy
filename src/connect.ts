@@ -11,8 +11,8 @@ import { readJson } from "./core/util";
 export type Scope = "user" | "project";
 export interface Step { done: boolean; what: string; detail?: string }
 
-/** How to install the command line (from the site, until the npm name is published). */
-export const INSTALL_CMD = "npm install -g https://ctrlwhy.web.app/ctrlwhy.tgz";
+/** How to install the command line. */
+export const INSTALL_CMD = "npm install -g ctrlwhy";
 
 /** A path to the CLI inside a VS Code extension folder, which is renamed on every update of the extension. */
 export const inExtensionFolder = (p: string): boolean => /[\\/]avethai\.aveth-code-[^\\/]+[\\/]dist[\\/]cli\.js$/i.test(p);

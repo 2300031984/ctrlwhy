@@ -43,7 +43,7 @@ ctrlwhy check
 ctrlwhy rules add "Use pnpm, not npm" --said "always use pnpm here"
 ```
 
-(If `ctrlwhy` is not installed: `npm install -g https://ctrlwhy.web.app/ctrlwhy.tgz`.)
+(If `ctrlwhy` is not installed: `npm install -g ctrlwhy`.)
 
 ## How to use the answers
 

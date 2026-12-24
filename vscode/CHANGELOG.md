@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 (2026-12-24)
+
+- On npm: `npm install -g ctrlwhy`, or `npm install ctrlwhy` to build on it.
+
 ## 0.4.0 (2026-12-23)
 
 - **Open source**, under the MIT license: [github.com/DhanushKenkiri/ctrlwhy](https://github.com/DhanushKenkiri/ctrlwhy).

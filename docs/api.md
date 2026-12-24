@@ -1,7 +1,7 @@
 # Node API
 
 ```bash
-npm install https://ctrlwhy.web.app/ctrlwhy.tgz
+npm install ctrlwhy
 ```
 
 Node.js 18 or newer, and `git` on the PATH. Works with `import` and `require`. Types are included. There are no
