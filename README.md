@@ -25,13 +25,12 @@ It runs on your machine. No account, no API key, no telemetry, no AI model invol
 
 ## Try it now, nothing to install
 
-Paste a link to any line on GitHub at **[ctrlwhy.web.app/try](https://ctrlwhy.web.app/try)**. Or, when you are looking at a line on
-GitHub, change `github.com` to `ctrlwhy.web.app` in the address:
+On any line on GitHub, change `github.com` to `ctrlwhy.web.app` in the address:
 
-[`ctrlwhy.web.app/psf/requests/blob/76dfda3…/src/requests/auth.py#L300`](https://ctrlwhy.web.app/psf/requests/blob/76dfda3dbbe33933fa68700320ad889a3b97aa6a/src/requests/auth.py#L300)
-is a line in requests that just says `r.content`.
+[![A line in the requests library just says r.content. Changing github.com to ctrlwhy.web.app in the address shows why it is there](https://ctrlwhy.web.app/img/try.gif)](https://ctrlwhy.web.app/psf/requests/blob/main/src/requests/auth.py#L300)
 
-It runs in your browser and asks GitHub directly. For private repos and warnings before you commit, use it on your machine.
+Or paste a link at [ctrlwhy.web.app/try](https://ctrlwhy.web.app/try). It runs in your browser and reads GitHub directly. For private repos,
+and a warning before you undo something, use it on your machine.
 
 ## On your repo
 
