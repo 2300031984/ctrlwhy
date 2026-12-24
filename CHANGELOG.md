@@ -6,6 +6,8 @@
 - What the author wrote in the commit now comes before the discussion in the pull request, and a commit title that gives a
   reason counts.
 - "... which is undesirable" and the like are read as reasons.
+- **NuGet.** `check` notices when a package someone took out of a `.csproj` comes back.
+  Thanks to [@AnkitPorwal04](https://github.com/AnkitPorwal04) (#17).
 
 ## 0.5.0 (2026-12-24)
 

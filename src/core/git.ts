@@ -210,8 +210,8 @@ export async function linesAt(root: string, ref: string, file: string): Promise<
 }
 
 /** The last commits before `ref` that changed how often a text occurs in a file, newest first. */
-export async function touchedText(root: string, ref: string, file: string, text: string, max = 5): Promise<string[]> {
-  try { return (await git(["log", `-S${text}`, "--format=%H", `-n${max}`, ref, "--", file], root)).trim().split("\n").filter(Boolean); } catch { return []; }
+export async function touchedText(root: string, ref: string, file: string, text: string, max = 5, ignoreCase = false): Promise<string[]> {
+  try { return (await git(["log", `-S${text}`, ...(ignoreCase ? ["--regexp-ignore-case"] : []), "--format=%H", `-n${max}`, ref, "--", file], root)).trim().split("\n").filter(Boolean); } catch { return []; }
 }
 
 export async function mergeBase(root: string, a: string, b: string): Promise<string | null> {

@@ -375,6 +375,40 @@ describe("learning from agent sessions", () => {
     assert.ok(!about["jackson-databind"] && !about["org.slf4j:slf4j-api"] && !about["junit-jupiter"] && !about["ch.qos.logback:logback-classic"]);
   });
 
+  it("notices removed NuGet PackageReferences, not version bumps or other XML", async () => {
+    const repo = makeRepo();
+    const manifest = (lines) => repo.write("src/App/App.csproj", `<Project Sdk="Microsoft.NET.Sdk">\n  <ItemGroup>\n${lines.join("\n")}\n  </ItemGroup>\n</Project>\n`);
+    manifest([
+      '    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />',
+      "    <PackageReference Version='2.1.0' Include='NLog' />",
+      '    <PackageReference Include="Serilog" Version="3.1.0" />',
+      '    <ProjectReference Include="../Legacy/Legacy.csproj" />',
+      '    <PackageReference Update="CentralVersion" Version="1.0.0" />',
+      '    <!-- <PackageReference Include="Commented" Version="1.0.0" /> -->',
+    ]);
+    repo.commit("Add .NET dependencies");
+    manifest(['    <PackageReference Include="Serilog" Version="3.1.0" />']);
+    repo.commit("Drop Newtonsoft.Json and NLog\n\nThe standard library covers the functionality, so we no longer need to audit the packages.", "Bob");
+    const mem = await A.Memory.open(repo.dir, { github: "off" });
+    await mem.sync();
+    manifest([
+      '    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />',
+      "    <PackageReference Version='2.2.0' Include='nlog' />",
+      '    <PackageReference Include="serilog" Version="4.0.0" />',
+      '    <PackageReference Include="NewPackage" Version="1.0.0" />',
+      '    <ProjectReference Include="../Legacy/Legacy.csproj" />',
+      '    <PackageReference Update="CentralVersion" Version="2.0.0" />',
+      '    <!-- <PackageReference Include="Commented" Version="2.0.0" /> -->',
+    ]);
+    const back = (await A.check(mem)).findings.filter((f) => /^Adds back/.test(f.message));
+    assert.deepEqual(back.map((f) => f.line).sort(), ["Newtonsoft.Json", "nlog"]);
+    for (const f of back) {
+      assert.equal(f.file, "src/App/App.csproj");
+      assert.equal(f.level, "warn");
+      assert.match(f.message, /Why: "The standard library covers/);
+    }
+  });
+
   it("reads the other ways Gradle names a dependency, and leaves its settings alone", async () => {
     const repo = makeRepo();
     const file = (lines) => repo.write("app/build.gradle.kts", `plugins { java }\n${lines.join("\n")}\n`);

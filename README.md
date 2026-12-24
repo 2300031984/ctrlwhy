@@ -171,8 +171,8 @@ Every command takes `--json`.
 Issues and pull requests are welcome. The most useful thing you can send is a line in a public repo where Ctrl+Why
 missed the reason or picked the wrong one. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup.
 
-Thanks to [@llnzfr](https://github.com/llnzfr) for GitLab and Spanish, and [@Rynia](https://github.com/Rynia) for Maven
-and Gradle.
+Thanks to [@llnzfr](https://github.com/llnzfr) for GitLab and Spanish, [@Rynia](https://github.com/Rynia) for Maven
+and Gradle, and [@AnkitPorwal04](https://github.com/AnkitPorwal04) for NuGet.
 
 If it stopped you from deleting the wrong line, a star helps the next person find it.
 

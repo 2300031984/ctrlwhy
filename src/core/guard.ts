@@ -25,11 +25,13 @@ const SIGNIFICANT = (l: string) => {
 };
 // Compare code the way a formatter would leave it: spacing, quote style and trailing ; or , do not matter.
 const norm = (l: string) => l.trim().replace(/\s+/g, " ").replace(/[;,]+$/, "").replace(/'/g, '"').replace(/\s*([(){}[\],:])\s*/g, "$1");
-const MANIFEST = /(?:^|\/)(?:package\.json|requirements[^/]*\.txt|pyproject\.toml|go\.mod|Cargo\.toml|Gemfile|composer\.json|pom\.xml|build\.gradle(?:\.kts)?)$/;
+const MANIFEST = /(?:^|\/)(?:package\.json|requirements[^/]*\.txt|pyproject\.toml|go\.mod|Cargo\.toml|Gemfile|composer\.json|pom\.xml|build\.gradle(?:\.kts)?|[^/]+\.csproj)$/;
 
 /** The dependency a manifest line names, if it names one. */
 function depName(line: string, file: string): string | null {
   const t = line.trim();
+  // NuGet: an Include attribute adds a PackageReference; Update does not.
+  if (/\.csproj$/.test(file)) return t.match(/^<PackageReference\s+(?:[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*')\s+)*Include\s*=\s*(["'])([\w.-]+)\1/)?.[2] || null;
   // Maven: the artifactId is the name a dependency is known by in the file.
   if (/pom\.xml$/.test(file)) return t.match(/<artifactId>\s*([\w.-]+)\s*<\/artifactId>/)?.[1] || null;
   if (/\.gradle(?:\.kts)?$/.test(file)) {
@@ -67,10 +69,15 @@ export async function checkEdit(mem: Memory, rel: string, added: string[]): Prom
   return r.findings.find((f) => f.level === "block") || r.findings.find((f) => f.level === "warn") || null;
 }
 
+// NuGet package IDs are case-insensitive; retain the manifest spelling in the finding.
+function depKey(name: string | null, file: string): string | null {
+  return name && /\.csproj$/.test(file) ? name.toLowerCase() : name;
+}
+
 /** The commit that took a dependency out of a manifest for the last time, if one did. */
 async function removalOf(mem: Memory, ref: string, file: string, name: string): Promise<string | null> {
-  for (const sha of await G.touchedText(mem.root, ref, file, file.endsWith(".json") ? `"${name}"` : name.split(":").pop()!)) {
-    if ((await G.removedLines(mem.root, sha, file)).some((l) => depName(l, file) === name)) return sha;
+  for (const sha of await G.touchedText(mem.root, ref, file, file.endsWith(".json") ? `"${name}"` : name.split(":").pop()!, 5, /\.csproj$/.test(file))) {
+    if ((await G.removedLines(mem.root, sha, file)).some((l) => depKey(depName(l, file), file) === depKey(name, file))) return sha;
   }
   return null;
 }
@@ -128,10 +135,10 @@ export async function check(mem: Memory, o: CheckOptions = {}): Promise<CheckRep
     }
     // 3. A dependency that was taken out, added again. Git knows when it left, whatever the commit was called.
     if (MANIFEST.test(f.path)) {
-      const had = new Set((await G.linesAt(mem.root, start, f.path)).map((l) => depName(l, f.path)));
+      const had = new Set((await G.linesAt(mem.root, start, f.path)).map((l) => depKey(depName(l, f.path), f.path)));
       for (const [i, l] of f.added.entries()) {
         const name = depName(l, f.path);
-        if (!name || had.has(name)) continue; // new to the file, not a version bump or a move within it
+        if (!name || had.has(depKey(name, f.path))) continue; // new to the file, not a version bump or a move within it
         const sha = await removalOf(mem, start, f.path, name);
         if (!sha) continue;
         const d = mem.decisionForSha(sha);
