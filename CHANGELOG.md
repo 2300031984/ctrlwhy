@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-24)
 
 - **GitLab.** Merge requests, their discussions, approvals and closed issues are read like pull requests, on gitlab.com
   and on your own server. Thanks to [@llnzfr](https://github.com/llnzfr) (#8).

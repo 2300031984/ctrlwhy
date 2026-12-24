@@ -86,6 +86,7 @@ ctrlwhy guard install    # a pre-commit check
 ## Privacy
 
 - Everything is stored on your machine, under `~/.ctrlwhy`.
-- GitHub is read only, through your VS Code sign-in. The token is never written to disk.
+- GitHub is read only, through your VS Code sign-in. GitLab is read only, with the `GITLAB_TOKEN` you set. No token is
+  ever written to disk.
 - No telemetry.
 - If text in a commit or pull request tries to give an agent instructions, it is never passed on.

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 (2026-12-24)
+
+- **GitLab.** Merge requests, their discussions, approvals and closed issues are read like pull requests. Set
+  `GITLAB_TOKEN` (and `GITLAB_HOST` for your own server). Public projects work without a token, minus the discussions.
+- Reasons written in Spanish are found too.
+- The check notices when a dependency someone took out of `pom.xml` or `build.gradle` comes back.
+
+Thanks to [@llnzfr](https://github.com/llnzfr) and [@Rynia](https://github.com/Rynia).
+
 ## 0.4.1 (2026-12-24)
 
 - On npm: `npm install -g ctrlwhy`, or `npm install ctrlwhy` to build on it.
