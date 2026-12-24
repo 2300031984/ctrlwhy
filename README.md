@@ -12,6 +12,7 @@
   <a href="docs/api.md">Node API</a> ·
   <a href="#pull-requests">GitHub Action</a>
 </p>
+<p align="center">English · <a href="README.zh-CN.md">简体中文</a></p>
 
 Every codebase has a line that looks wrong and is there for a reason. Someone deletes it, or an AI agent "cleans it
 up", and the old bug is back.
