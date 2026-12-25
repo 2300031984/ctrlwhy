@@ -1,6 +1,7 @@
 // The page at ctrlwhy.web.app/try, and at any GitHub file address with github.com changed to ctrlwhy.web.app.
 import type { Quote } from "../core/types";
-import { ask, parseLink, Problem, type Answer } from "./ask";
+import { ask, parseLink, type Answer } from "./ask";
+import { Problem } from "./github";
 import examples from "../../web/examples.json";
 
 const REPO = "https://github.com/DhanushKenkiri/ctrlwhy";

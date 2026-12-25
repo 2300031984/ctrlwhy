@@ -33,6 +33,8 @@ if (process.argv.includes("--examples")) {
 }
 const examples = JSON.parse(fs.readFileSync(at("web/examples.json"), "utf8"));
 await esbuild.build({ entryPoints: [at("src/web/page.ts")], bundle: true, platform: "browser", target: "es2020", format: "iife", minify: true, outfile: at("web/dist/try.js"), plugins: [noNode], define: { "process.env": "{}" }, legalComments: "none", logLevel: "info" });
+// The box on ctrlwhy.web.app/came-back that looks through any public repository.
+await esbuild.build({ entryPoints: [at("src/web/repo.ts")], bundle: true, platform: "browser", target: "es2020", format: "iife", globalName: "CtrlWhyPackages", minify: true, outfile: at("web/dist/packages.js"), plugins: [noNode], define: { "process.env": "{}" }, legalComments: "none", logLevel: "info" });
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 const list = LINES.map(([name, url]) => {
   const p = new URL(url), a = Object.entries(examples).find(([k]) => `/${k}` === (p.pathname.replace("/blob/", "/") + p.hash).toLowerCase())?.[1];

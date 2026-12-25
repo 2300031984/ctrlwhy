@@ -9,11 +9,12 @@ import * as esbuild from "esbuild";
 import { ROOT, tempDir } from "./fixture.mjs";
 
 const require = createRequire(import.meta.url);
-let W, A;
+let W, A, C, R;
 before(async () => {
   const dir = tempDir("web");
-  for (const f of ["blame", "ask"]) await esbuild.build({ entryPoints: [path.join(ROOT, `src/web/${f}.ts`)], bundle: true, platform: "node", format: "cjs", outfile: path.join(dir, `${f}.cjs`), logLevel: "error" });
+  for (const f of ["blame", "ask", "comebacks", "repo"]) await esbuild.build({ entryPoints: [path.join(ROOT, `src/web/${f}.ts`)], bundle: true, platform: "node", format: "cjs", outfile: path.join(dir, `${f}.cjs`), logLevel: "error" });
   W = require(path.join(dir, "blame.cjs")); A = require(path.join(dir, "ask.cjs"));
+  C = require(path.join(dir, "comebacks.cjs")); R = require(path.join(dir, "repo.cjs"));
 });
 
 function repo() {
@@ -76,5 +77,72 @@ describe("finding a line's commit without git", () => {
     assert.deepEqual(at("/o/r/blob/main/x.js#L2-L4"), ["o", "r", "main/x.js", 2, 4]);
     assert.throws(() => A.parseLink("https://github.com/o/r/blob/main/x.js"), { kind: "line" });
     assert.throws(() => A.parseLink("https://github.com/o/r"), { kind: "link" });
+  });
+});
+
+describe("packages that came back, without git", () => {
+  const made = (dir = tempDir("packages")) => {
+    let day = 1;
+    const at = () => new Date(Date.UTC(2026, 0, day, 10)).toISOString();
+    const git = (...a) => execFileSync("git", ["-C", dir, "-c", "core.autocrlf=false", "-c", "user.name=T", "-c", "user.email=t@example.com", ...a], { encoding: "utf8", env: { ...process.env, GIT_AUTHOR_DATE: at(), GIT_COMMITTER_DATE: at() } });
+    const save = (deps, msg, other) => {
+      fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ version: String(day), dependencies: Object.fromEntries(deps.map((d) => [d, "1"])) }, null, 2) + "\n");
+      if (other) { fs.mkdirSync(path.join(dir, "lib"), { recursive: true }); fs.writeFileSync(path.join(dir, "lib/package.json"), JSON.stringify({ dependencies: Object.fromEntries(other.map((d) => [d, "1"])) }, null, 2) + "\n"); }
+      git("add", "-A"); git("commit", "-qm", msg); day += 2;
+    };
+    git("init", "-q", "-b", "main");
+    const show = (s) => { try { return execFileSync("git", ["-C", dir, "show", s], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch { return null; } };
+    const src = {
+      commits: async (page) => git("log", "--format=%H%x1f%P%x1f%cI%x1f%an%x1f%s", "HEAD", "--", "package.json").trim().split("\n").slice((page - 1) * 100, page * 100).map((l) => { const [sha, p, at, author, subject] = l.split("\x1f"); return { sha, parents: p.split(" ").filter(Boolean), at, author, subject }; }),
+      text: async (sha) => show(`${sha}:package.json`),
+      joinedIn: async (sha) => new Set([...(git("show", "--format=", "-U0", sha, "--", "lib/package.json").matchAll(/^\+\s*"([^"]+)": "/gm))].map((m) => m[1])),
+      mainAt: async (d) => show(`${git("rev-list", "-1", "--first-parent", `--before=${d} 00:00:00 +0000`, "HEAD").trim()}:package.json`),
+    };
+    return { git, save, src, pass: (n) => { day += n; } };
+  };
+
+  it("finds what the main branch lost and got back, even in a commit that says it only changes versions", async () => {
+    const r = made();
+    r.save(["a", "b", "c"], "start");
+    r.save(["a", "c"], "chore(deps): bump c");
+    r.save(["a", "c", "d"], "add d");
+    r.save(["a", "b", "c", "d"], "b was needed on Windows");
+    const f = await C.repoComebacks(r.src);
+    assert.deepEqual(f.list.map((c) => [c.name, c.here, c.steps.map((s) => `${s.what}: ${s.subject}`)]), [["b", true, ["removed: chore(deps): bump c", "back: b was needed on Windows"]]]);
+    assert.equal(f.changes, 4);
+    assert.equal(f.packages, 4);
+    assert.equal(f.since, undefined);
+  });
+
+  it("leaves out what only happened on a branch, and what moved to another package.json", async () => {
+    const r = made();
+    r.save(["a", "b", "c"], "start");
+    r.git("checkout", "-qb", "side");
+    r.save(["a", "c"], "try without b");
+    r.save(["a", "b", "c"], "no, b is needed");
+    r.git("checkout", "-q", "main");
+    r.save(["a", "b", "c", "d"], "add d");
+    r.git("merge", "-q", "--no-edit", "-X", "ours", "side"); r.pass(2);
+    r.save(["a", "b", "d"], "c lives in lib now", ["c"]);
+    r.save(["a", "b", "c", "d"], "and here too");
+    assert.deepEqual((await C.repoComebacks(r.src)).list, []);
+  });
+
+  it("says since when it looked, if the history is too long to read whole", async () => {
+    const r = made();
+    r.save(["a", "b"], "start");
+    r.save(["a"], "drop b");
+    r.save(["a", "c"], "add c");
+    r.save(["a", "b", "c"], "b again");
+    r.save(["a", "b", "c", "d"], "add d");
+    const f = await C.repoComebacks(r.src, { most: 3 });
+    assert.deepEqual(f.list, []);
+    assert.equal(f.changes, 3);
+    assert.match(f.since, /^2026-01-05/);
+  });
+
+  it("reads a repository from what people paste", () => {
+    for (const s of ["preactjs/preact", " https://github.com/preactjs/preact ", "github.com/preactjs/preact/tree/main/src", "git@github.com:preactjs/preact.git", "https://www.github.com/preactjs/preact?tab=readme"]) assert.deepEqual(R.parseRepo(s), { owner: "preactjs", repo: "preact" }, s);
+    for (const s of ["", "preact", "https://example.com/a/b/c", "a b/c"]) assert.equal(R.parseRepo(s), null, s);
   });
 });

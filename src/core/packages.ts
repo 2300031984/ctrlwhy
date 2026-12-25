@@ -10,11 +10,11 @@ export interface Comeback { file: string; name: string; here: boolean; steps: Pa
 
 const DAY = 86_400_000;
 const SECTIONS = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
-interface Version { sha: string; at: string; author: string; subject: string; deps: Set<string> }
+export interface Version { sha: string; at: string; author: string; subject: string; deps: Set<string> }
 const FILES = ":(glob)**/package.json";
 const OURS = (file: string) => !/(?:^|\/)node_modules\//.test(file);
 
-function packagesIn(text: string | undefined): Set<string> | null {
+export function packagesIn(text: string | undefined): Set<string> | null {
   try {
     const j = JSON.parse((text || "").replace(/^\uFEFF/, "")) as Record<string, unknown>;
     return new Set(SECTIONS.flatMap((s) => (j[s] && typeof j[s] === "object" ? Object.keys(j[s] as object) : [])));
@@ -63,7 +63,7 @@ async function joinedIn(root: string, shas: string[]): Promise<Map<string, Set<s
 }
 
 /** What one package.json lost and got back. `moved` says whether a package left it for another package.json. */
-function storiesOf(file: string, vs: Version[], moved: (sha: string, name: string) => boolean): Comeback[] {
+export function storiesOf(file: string, vs: Version[], moved: (sha: string, name: string) => boolean): Comeback[] {
   const story = new Map<string, Array<{ in: boolean; i: number }>>();
   const out: Comeback[] = [];
   const end = (name: string) => {
