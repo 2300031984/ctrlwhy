@@ -12,8 +12,8 @@ export interface Source {
   text(sha: string): Promise<string | null>;
   /** The packages a commit added to the other package.json files of the same repository. */
   joinedIn?(sha: string): Promise<Set<string>>;
-  /** The file's text on the main branch when a day (YYYY-MM-DD) began. */
-  mainAt?(day: string): Promise<string | null>;
+  /** The file's text on the main branch at a moment, in seconds since 1970. */
+  mainAt?(second: number): Promise<string | null>;
 }
 /** `since` is set when the history was too long to read whole: the date of the oldest change that was read. */
 export interface Found { list: Comeback[]; changes: number; since?: string; packages: number }
@@ -46,12 +46,17 @@ export async function repoComebacks(src: Source, o: { most?: number; say?: (done
   if (!listed.length) return null;
 
   const texts = new Map<string, Set<string> | null>();
+  /** When each text was first written, as far as was read. */
+  const written = new Map<string, number>(), dated = new Map(listed.map((c) => [c.sha, Date.parse(c.at)]));
   let done = 0, all = 0;
   /** The packages at each of these commits, many at once. A version that isn't valid JSON is null. */
   const read = async (shas: string[]) => {
     const todo = [...new Set(shas)].filter((s) => !texts.has(s));
     all += todo.length;
-    await each(todo, async (s) => { const x = await src.text(s); texts.set(s, x === null ? null : packagesIn(x)); o.say?.(++done, all); });
+    await each(todo, async (s) => { const x = await src.text(s); texts.set(s, x === null ? null : packagesIn(x)); o.say?.(++done, all);
+      const at = dated.get(s);
+      if (x !== null && at !== undefined && !(written.get(x)! <= at)) written.set(x, at);
+    });
   };
 
   // The newest `most` changes that may have touched the list of packages, and the very first one if the history is whole.
@@ -95,8 +100,10 @@ export async function repoComebacks(src: Source, o: { most?: number; say?: (done
 
   let list = storiesOf("package.json", versions, () => false);
   const names = new Set(list.map((c) => c.name));
-  const day = (s: { at: string }) => new Date(s.at).toISOString().slice(0, 10), main = new Map<string, Set<string> | null>();
-  const readMain = async () => each([...new Set(list.flatMap((c) => c.steps.map(day)))].filter((d) => !main.has(d)), async (d) => { const x = await src.mainAt!(d); main.set(d, x === null ? null : packagesIn(x)); });
+  // What the main branch had one second before a step. GitHub sometimes answers with a later file (for any moment between 9 June
+  // and 21 July 2025 it gives today's), so a text that was written after the step says nothing.
+  const before1 = (s: { at: string }) => Math.floor(Date.parse(s.at) / 1000) - 1, main = new Map<number, Set<string> | null>();
+  const readMain = async () => each([...new Set(list.flatMap((c) => c.steps.map(before1)))].filter((t) => !main.has(t)), async (t) => { const x = await src.mainAt!(t); main.set(t, x === null || written.get(x)! > t * 1000 ? null : packagesIn(x)); });
   const onMain = src.mainAt && readMain();
   onMain?.catch(() => {});
   if (src.joinedIn && list.length) {
@@ -110,7 +117,7 @@ export async function repoComebacks(src: Source, o: { most?: number; say?: (done
     // The list has every branch in it. What counts is what the main branch had just before each step.
     await onMain;
     await readMain();
-    const had = (s: { at: string }, name: string) => main.get(day(s))?.has(name);
+    const had = (s: { at: string }, name: string) => main.get(before1(s))?.has(name);
     for (const c of list) {
       const kept: typeof c.steps = [];
       for (let i = 0; i < c.steps.length; i++) {
