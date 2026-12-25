@@ -141,6 +141,25 @@ describe("packages that came back, without git", () => {
     assert.match(f.since, /^2026-01-05/);
   });
 
+  it("asks for the pages of a long history together, but only those it needs", async () => {
+    // 950 changes, newest first. `b` left with change 700 and came back with change 703. Every third one only changes versions.
+    const n = 950, all = Array.from({ length: n }, (_, k) => n - 1 - k).map((i) => ({ sha: String(i), parents: i ? [String(i - 1)] : [], at: new Date(Date.UTC(2020, 0, 1 + i * 2, 10)).toISOString(), author: "T", subject: i % 3 ? `change ${i}` : "chore(deps): bump x" }));
+    const from = (known) => {
+      const pages = []; let now = 0, most = 0;
+      return { pages, most: () => most, src: { pages: () => (known && pages.length ? 10 : undefined), text: async (sha) => JSON.stringify({ dependencies: { a: "1", ...(Number(sha) >= 700 && Number(sha) < 703 ? {} : { b: "1" }) } }),
+        commits: async (page) => { pages.push(page); most = Math.max(most, ++now); await new Promise((r) => setTimeout(r, 5)); now--; return all.slice((page - 1) * 100, page * 100); } } };
+    };
+    const one = from(false), many = from(true);
+    const a = await C.repoComebacks(one.src, { most: 300 }), b = await C.repoComebacks(many.src, { most: 300 });
+    assert.deepEqual(b, a);
+    assert.deepEqual(b.list.map((c) => [c.name, c.steps.map((s) => s.sha)]), [["b", ["700", "703"]]]);
+    assert.deepEqual([one.most(), many.most() > 1], [1, true]);
+    assert.deepEqual(many.pages, one.pages);
+    const whole = from(true);
+    assert.equal((await C.repoComebacks(whole.src, { most: 5000 })).since, undefined);
+    assert.deepEqual(whole.pages, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  });
+
   it("reads a repository from what people paste", () => {
     for (const s of ["preactjs/preact", " https://github.com/preactjs/preact ", "github.com/preactjs/preact/tree/main/src", "git@github.com:preactjs/preact.git", "https://www.github.com/preactjs/preact?tab=readme"]) assert.deepEqual(R.parseRepo(s), { owner: "preactjs", repo: "preact" }, s);
     for (const s of ["", "preact", "https://example.com/a/b/c", "a b/c"]) assert.equal(R.parseRepo(s), null, s);

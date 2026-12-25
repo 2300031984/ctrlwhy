@@ -6,6 +6,8 @@ export interface Listed { sha: string; parents: string[]; at: string; author: st
 export interface Source {
   /** Commits that touched the file, newest first. A page with fewer than 100 is the last one. */
   commits(page: number): Promise<Listed[]>;
+  /** How many pages of commits there are, once the first one was read. */
+  pages?(): number | undefined;
   /** The file's text at a commit, or null when it was not there. */
   text(sha: string): Promise<string | null>;
   /** The packages a commit added to the other package.json files of the same repository. */
@@ -17,6 +19,7 @@ export interface Source {
 export interface Found { list: Comeback[]; changes: number; since?: string; packages: number }
 
 const PAGE = 100;
+const PAGES = 10;
 const ASK = 14;
 /** A commit whose title says it only changes version numbers. It is read all the same when its neighbours disagree. */
 const VERSIONS_ONLY = /^(?:v?\d+\.\d+(?:\.\d+)?\S*$|(?:(?:chore|build|deps|release|ci|fix)(?:\([^)]*\))?!?:\s*)?(?:bump|release|publish|version|prepare release)\b|(?:chore|build|fix)\(deps[^)]*\)|chore\(release\))/i;
@@ -24,18 +27,21 @@ const same = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].eve
 
 async function each<T>(list: T[], f: (x: T) => Promise<void>): Promise<void> {
   let i = 0;
-  await Promise.all(Array.from({ length: 16 }, async () => { while (i < list.length) await f(list[i++]); }));
+  await Promise.all(Array.from({ length: 64 }, async () => { while (i < list.length) await f(list[i++]); }));
 }
 
 export async function repoComebacks(src: Source, o: { most?: number; say?: (done: number, all: number) => void } = {}): Promise<Found | null> {
   const most = o.most ?? 600;
   const listed: Listed[] = [];
   let whole = false;
-  for (let page = 1; !whole && page <= 10; page++) {
-    const got = await src.commits(page);
-    listed.push(...got);
-    whole = got.length < PAGE;
-    if (listed.filter((c) => !VERSIONS_ONLY.test(c.subject)).length >= most) break;
+  for (let page = 1, once = 1; !whole && page <= PAGES; page += once) {
+    // When the number of pages is known, the ones that will be needed are asked for together, judging by the ones already read.
+    const useful = listed.filter((c) => !VERSIONS_ONLY.test(c.subject)).length, end = src.pages?.();
+    if (useful >= most) break;
+    once = page > 1 && end ? Math.max(1, Math.min(6, Math.ceil((most - useful) / Math.max(1, useful / (page - 1))), Math.min(end, PAGES) - page + 1)) : 1;
+    const got = await Promise.all(Array.from({ length: once }, (_, i) => src.commits(page + i)));
+    listed.push(...got.flat());
+    whole = got[once - 1].length < PAGE;
   }
   if (!listed.length) return null;
 
@@ -89,6 +95,10 @@ export async function repoComebacks(src: Source, o: { most?: number; say?: (done
 
   let list = storiesOf("package.json", versions, () => false);
   const names = new Set(list.map((c) => c.name));
+  const day = (s: { at: string }) => new Date(s.at).toISOString().slice(0, 10), main = new Map<string, Set<string> | null>();
+  const readMain = async () => each([...new Set(list.flatMap((c) => c.steps.map(day)))].filter((d) => !main.has(d)), async (d) => { const x = await src.mainAt!(d); main.set(d, x === null ? null : packagesIn(x)); });
+  const onMain = src.mainAt && readMain();
+  onMain?.catch(() => {});
   if (src.joinedIn && list.length) {
     // Moving to another package.json of the same repository is not leaving. Asking costs a request, so only where it matters.
     const left = list.flatMap((c) => c.steps.filter((s) => s.what === "removed")).sort((x, y) => (x.at < y.at ? 1 : -1));
@@ -96,11 +106,10 @@ export async function repoComebacks(src: Source, o: { most?: number; say?: (done
     await Promise.all([...new Set(left.map((s) => s.sha))].slice(0, ASK).map(async (s) => { joined.set(s, await src.joinedIn!(s)); }));
     list = storiesOf("package.json", versions, (sha, name) => joined.get(sha)?.has(name) || false).filter((c) => names.has(c.name));
   }
-  if (src.mainAt && list.length) {
+  if (onMain) {
     // The list has every branch in it. What counts is what the main branch had just before each step.
-    const day = (s: { at: string }) => new Date(s.at).toISOString().slice(0, 10), main = new Map<string, Set<string> | null>();
-    const days = [...new Set(list.flatMap((c) => c.steps.map(day)))];
-    await each(days, async (d) => { const x = await src.mainAt!(d); main.set(d, x === null ? null : packagesIn(x)); });
+    await onMain;
+    await readMain();
     const had = (s: { at: string }, name: string) => main.get(day(s))?.has(name);
     for (const c of list) {
       const kept: typeof c.steps = [];

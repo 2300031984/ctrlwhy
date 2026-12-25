@@ -14,13 +14,16 @@ export function github(owner: string, repo: string, token?: string) {
       }
     }
   };
-  const api = async <T>(path: string, text = false): Promise<T | null> => {
+  /** `last` is told how many pages there are, when GitHub says so. */
+  const api = async <T>(path: string, text = false, last?: (pages: number) => void): Promise<T | null> => {
     const r = await fetched(`https://api.github.com/repos/${enc(owner)}/${enc(repo)}${path}`, { accept: text ? "application/vnd.github.raw+json" : "application/vnd.github+json", ...(token ? { authorization: `Bearer ${token}` } : {}) });
     if (r.status === 429 || (r.status === 403 && r.headers.get("x-ratelimit-remaining") === "0")) {
       const at = Number(r.headers.get("x-ratelimit-reset") || 0) * 1000;
       const mins = Math.max(1, Math.ceil(((at || Date.now() + 3_600_000) - Date.now()) / 60_000));
       throw new Problem("limit", `GitHub lets each visitor ask it 60 things an hour, and that's used up. It opens again in ${mins} minute${mins === 1 ? "" : "s"}.`);
     }
+    const end = last && r.headers.get("link")?.match(/[?&]page=(\d+)[^>]*>;\s*rel="last"/);
+    if (end) last(Number(end[1]));
     return r.ok ? ((text ? await r.text() : await r.json()) as T) : null;
   };
   // GitHub turns away raw files of a few very large repositories (Linux is one). jsDelivr keeps a public copy of them.
