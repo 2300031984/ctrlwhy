@@ -96,7 +96,7 @@ describe("packages that came back, without git", () => {
       commits: async (page) => git("log", "--format=%H%x1f%P%x1f%cI%x1f%an%x1f%s", "HEAD", "--", "package.json").trim().split("\n").slice((page - 1) * 100, page * 100).map((l) => { const [sha, p, at, author, subject] = l.split("\x1f"); return { sha, parents: p.split(" ").filter(Boolean), at, author, subject }; }),
       text: async (sha) => show(`${sha}:package.json`),
       joinedIn: async (sha) => new Set([...(git("show", "--format=", "-U0", sha, "--", "lib/package.json").matchAll(/^\+\s*"([^"]+)": "/gm))].map((m) => m[1])),
-      mainAt: async (d) => show(`${git("rev-list", "-1", "--first-parent", `--before=${d} 00:00:00 +0000`, "HEAD").trim()}:package.json`),
+      mainAt: async (t) => show(`${git("rev-list", "-1", "--first-parent", `--before=${t}`, "HEAD").trim()}:package.json`),
     };
     return { git, save, src, pass: (n) => { day += n; } };
   };
@@ -126,6 +126,20 @@ describe("packages that came back, without git", () => {
     r.save(["a", "b", "d"], "c lives in lib now", ["c"]);
     r.save(["a", "b", "c", "d"], "and here too");
     assert.deepEqual((await C.repoComebacks(r.src)).list, []);
+  });
+
+  it("doesn't believe an answer about the main branch that was written later", async () => {
+    const r = made();
+    r.save(["a", "b"], "start");
+    r.save(["a"], "drop b");
+    r.save(["a", "b"], "b was needed");
+    r.save(["a", "b", "c"], "add c");
+    const today = await r.src.text("HEAD"), names = async (mainAt) => (await C.repoComebacks({ ...r.src, mainAt })).list.map((c) => c.name);
+    assert.deepEqual(await names(r.src.mainAt), ["b"]);
+    assert.deepEqual(await names(async () => today), ["b"]);
+    const asked = [];
+    await names(async (t) => { asked.push(new Date(t * 1000).toISOString()); return r.src.mainAt(t); });
+    assert.deepEqual(asked.sort(), ["2026-01-03T09:59:59.000Z", "2026-01-05T09:59:59.000Z"]);
   });
 
   it("says since when it looked, if the history is too long to read whole", async () => {

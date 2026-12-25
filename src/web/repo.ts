@@ -27,7 +27,8 @@ export async function repoPackages(owner: string, repo: string, o: { token?: str
       const files = (await api<ApiCommit>(`/commits/${sha}`))?.files || [];
       return new Set(files.filter((f) => f.filename.endsWith("/" + FILE) && !/(?:^|\/)node_modules\//.test(f.filename)).flatMap((f) => [...(f.patch || "").matchAll(/^\+\s*"([^"]+)"\s*:\s*"[^"]*"/gm)].map((m) => m[1])));
     },
-    mainAt: (day) => raw(FILE, `HEAD@{${day}}`),
+    // A date without a time would mean that day at the time it is now.
+    mainAt: (second) => raw(FILE, `HEAD@{${second}}`),
   }, o);
   if (!found) throw new Problem("missing", "There is no package.json at the top of that repo, and there never was one.");
   return found;
