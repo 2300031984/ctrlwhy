@@ -12,6 +12,9 @@ python analyse.py data result.json
 - `moves.py` finds packages that only moved to another package.json of the same project.
 - `analyse.py` counts what was removed, what came back, and what was removed again.
 
+[came-back.json](came-back.json) has every comeback: the project, the package, how many days it was gone, and the commits that took
+it out and put it back.
+
 The projects were the 200 most-starred JavaScript and the 200 most-starred TypeScript ones on 25 December 2026. 351 have
 a package.json at the top. 31 of those are over 1.5 GB and were left out.
 
