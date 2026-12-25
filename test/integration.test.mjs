@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync, execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as http from "node:http";
+import * as os from "node:os";
 import * as path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -232,6 +233,21 @@ describe("connecting Claude Code (project scope, sandboxed home)", () => {
     const gone = JSON.parse(fs.readFileSync(path.join(repo.dir, ".claude", "settings.local.json"), "utf8"));
     assert.deepEqual(gone.hooks, {});
     assert.ok(!fs.existsSync(path.join(repo.dir, ".claude", "skills", "ctrlwhy")));
+  });
+
+  it("knows its own hooks when its folder is not called ctrlwhy", () => {
+    const at = fs.mkdtempSync(path.join(os.tmpdir(), "a-clone-"));
+    const cli = path.join(at, "dist", "cli.js");
+    fs.mkdirSync(path.dirname(cli));
+    fs.copyFileSync(CLI, cli);
+    fs.copyFileSync(path.join(path.dirname(CLI), "..", "package.json"), path.join(at, "package.json"));
+    const go = (what) => spawnSync(process.execPath, [cli, what, "claude", "--project"], { cwd: repo.dir, env: ENV, encoding: "utf8", windowsHide: true });
+    const hooks = () => JSON.parse(fs.readFileSync(path.join(repo.dir, ".claude", "settings.local.json"), "utf8")).hooks;
+    go("connect");
+    go("connect");
+    assert.equal(hooks().PreToolUse.length, 1);
+    go("disconnect");
+    assert.deepEqual(hooks(), {});
   });
 
   it("keeps other people's hooks when it connects", () => {

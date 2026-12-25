@@ -57,7 +57,11 @@ function runTool(file: string, args: string[], cwd: string): void {
 
 /** Is this entry one of ours? Identified by the "hook" argument after a ctrlwhy program (or an older aveth one). */
 function isOurs(h: { command?: string; args?: string[] }): boolean {
-  const all = [h.command || "", ...(h.args || [])].join(" ").toLowerCase();
+  const words = [h.command || "", ...(h.args || [])];
+  // This very copy, wherever it lives: a clone may sit in a folder of any name.
+  const self = selfCommand();
+  if ([self.command, ...self.args, "hook"].every((x, i) => words[i] === x)) return true;
+  const all = words.join(" ").toLowerCase();
   return /ctrlwhy|aveth/.test(all) && /\bhook\b/.test(all);
 }
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## Next
+
+- **Dart, Swift, Elixir, Gradle version catalogs and NuGet central versions.** `check` notices when a package someone took
+  out of `pubspec.yaml`, `Package.swift`, `mix.exs`, `libs.versions.toml` or `Directory.Packages.props` comes back.
+  Thanks to [@rajumuke-dev](https://github.com/rajumuke-dev) (#24, #25, #26, #27, #28).
+- When you run Ctrl+Why from a clone in a folder of another name, connecting Claude Code twice no longer adds its hooks
+  twice, and `disconnect` removes them.
+
 ## 0.6.0 (2026-12-25)
 
 - **Packages that came back.** `ctrlwhy packages` lists the npm packages your project removed and later had to put back,
