@@ -702,6 +702,28 @@ describe("learning from agent sessions", () => {
     }
   });
 
+  it("reads pubspec.yaml and mix.exs the way real projects write them", async () => {
+    const back = async (file, gone, kept, again) => {
+      const repo = makeRepo();
+      repo.write(file, [...gone, ...kept].join("\n") + "\n");
+      repo.commit("Add packages");
+      repo.write(file, kept.join("\n") + "\n");
+      repo.commit("Drop what we no longer need\n\nNothing uses these any more, so they only slow the build down.", "Bob");
+      const mem = await A.Memory.open(repo.dir, { github: "off" });
+      await mem.sync();
+      repo.write(file, [...again, ...kept].join("\n") + "\n");
+      return (await A.check(mem)).findings.filter((f) => /^Adds back/.test(f.message)).map((f) => f.line).sort();
+    };
+    const dart = [
+      '  flutter_staggered_grid_view: ">=0.6.1 <0.8.0"', "  collection: '^1.18.0'",
+      "  calendar_view:", "    git:", "      url: https://github.com/Xazin/flutter_calendar_view", "      ref: 6fe0c98",
+      "        - asset: assets/Poppins-Medium.ttf", "          weight: 500", "  min_sdk_android: 21",
+    ];
+    assert.deepEqual(await back("pubspec.yaml", dart, ["name: demo"], dart), ["collection", "flutter_staggered_grid_view"]);
+    const elixir = ["      {:con_cache,", '       "~> 1.1"},', '      {:jason, "~> 1.4"},'];
+    assert.deepEqual(await back("mix.exs", elixir, ["defmodule App.MixProject do"], elixir), ["con_cache", "jason"]);
+  });
+
   it("reads the other ways Gradle names a dependency, and leaves its settings alone", async () => {
     const repo = makeRepo();
     const file = (lines) => repo.write("app/build.gradle.kts", `plugins { java }\n${lines.join("\n")}\n`);

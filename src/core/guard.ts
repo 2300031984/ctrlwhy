@@ -33,9 +33,10 @@ const MAVEN = /(?:^|\/)pom\.xml$/;
 /** The dependency a manifest line names, if it names one. */
 function depName(line: string, file: string): string | null {
   const t = line.trim();
-  // Dart and Flutter: an indented `name: ^1.2.0` under dependencies; `sdk` and `flutter` are constraints, not packages.
+  // Dart and Flutter: `name: ^1.2.0`, quoted or not, one level in. Deeper lines are settings (a git ref, a font weight), and
+  // `sdk` and `flutter` are constraints, not packages.
   if (/(?:^|\/)pubspec\.yaml$/.test(file)) {
-    const m = line.match(/^[ \t]+([a-z_][a-z0-9_]*)\s*:\s*(?:[\^~<>=]*\d|any\b)/);
+    const m = line.match(/^ {2}([a-z_][a-z0-9_]*)\s*:\s*["']?(?:[\^<>=]*\s*\d+\.\d|any\b)/);
     return m && m[1] !== "sdk" && m[1] !== "flutter" ? m[1] : null;
   }
   // Gradle version catalog: `alias = { module = "g:a", ... }`, `{ group = "g", name = "a", ... }` or `alias = "g:a:v"`.
@@ -50,8 +51,8 @@ function depName(line: string, file: string): string | null {
   }
   // Swift: `.package(url: ".../swift-nio.git", from: "2.0.0")` names the package after the last URL segment.
   if (/(?:^|\/)Package\.swift$/.test(file)) return t.match(/^\.package\(\s*(?:name\s*:\s*"[^"]*"\s*,\s*)?url\s*:\s*"[^"]*?\/([\w.-]+?)(?:\.git)?\/?"/)?.[1] || null;
-  // Elixir: `{:jason, "~> 1.4"}` or `{:phoenix, github: "..."}`; the atom is the package.
-  if (/(?:^|\/)mix\.exs$/.test(file)) return t.match(/^\{:([a-z][a-z0-9_]*)\s*,\s*(?:"|[a-z_]+:|\[)/)?.[1] || null;
+  // Elixir: `{:jason, "~> 1.4"}` or `{:phoenix, github: "..."}`; the atom is the package. A long entry goes on in the next line.
+  if (/(?:^|\/)mix\.exs$/.test(file)) return t.match(/^\{:([a-z][a-z0-9_]*)\s*,\s*(?:"|[a-z_]+:|\[|$)/)?.[1] || null;
   // NuGet: an Include attribute adds a PackageReference (or a central PackageVersion); Update does not.
   if (NUGET.test(file)) return t.match(/^<Package(?:Reference|Version)\s+(?:[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*')\s+)*Include\s*=\s*(["'])([\w.-]+)\1/)?.[2] || null;
   if (/\.gradle(?:\.kts)?$/.test(file)) {
