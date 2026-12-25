@@ -704,29 +704,16 @@ describe("learning from agent sessions", () => {
 
   it("notices removed Conda packages in environment.yml, not channels", async () => {
     const repo = makeRepo();
-    const manifest = (deps, channels) => repo.write("environment.yml", `name: demo\nchannels:\n${channels.join("\n")}\ndependencies:\n  - python=3.11\n${deps.join("\n")}\n  - pip:\n    - pip\n`);
-    manifest([
-      "  - numpy=1.26",
-      "  - conda-forge::pytorch>=2.1",
-      "  - scipy=1.11",
-      "    - requests==2.31",
-      "    - flask>=2.3",
-    ], ["  - conda-forge", "  - defaults"]);
+    const manifest = (channels, deps, pip) => repo.write("environment.yml", ["name: demo", "channels:", ...channels.map((c) => `  - ${c}`), "dependencies:", ...["python=3.11", ...deps, "pip:"].map((d) => `  - ${d}`), ...["wheel", ...pip].map((d) => `    - ${d}`), ""].join("\n"));
+    manifest(["conda-forge", "defaults"], ["numpy=1.26", "conda-forge::pytorch>=2.1", '"scipy >=1.11"  # quoted', "pywin32  # [win]"], ["-r dev.txt", "-e .", "requests==2.31", "'flask[async]>=2.3'", "clip @ git+https://github.com/openai/CLIP.git", "git+https://github.com/a/b.git"]);
     repo.commit("Add Conda dependencies");
-    manifest([], ["  - defaults"]);
-    repo.commit("Drop numpy, pytorch, scipy, requests and flask\n\nThe image uses the system packages now, so we no longer need these packages.", "Bob");
+    manifest(["defaults"], [], []);
+    repo.commit("Drop the packages the image has\n\nThe image uses the system packages now, so we no longer need these packages.", "Bob");
     const mem = await A.Memory.open(repo.dir, { github: "off" });
     await mem.sync();
-    manifest([
-      "  - numpy=1.27",
-      "  - conda-forge::pytorch>=2.2",
-      "  - scipy=1.12",
-      "    - requests==2.32",
-      "    - flask>=2.4",
-      "  - newpkg=1.0",
-    ], ["  - conda-forge", "  - defaults"]);
+    manifest(["conda-forge", "defaults"], ["numpy=1.27", "conda-forge::pytorch>=2.2", '"scipy >=1.12"', "pywin32", "newpkg=1.0"], ["-r dev.txt", "-e .", "requests==2.32", "'flask[async]>=2.4'", "clip @ git+https://github.com/openai/CLIP.git", "git+https://github.com/a/b.git"]);
     const back = (await A.check(mem)).findings.filter((f) => /^Adds back/.test(f.message));
-    assert.deepEqual(back.map((f) => f.line).sort(), ["flask", "numpy", "pytorch", "requests", "scipy"]);
+    assert.deepEqual(back.map((f) => f.line).sort(), ["clip", "flask", "numpy", "pytorch", "pywin32", "requests", "scipy"]);
     for (const f of back) {
       assert.equal(f.file, "environment.yml");
       assert.equal(f.level, "warn");

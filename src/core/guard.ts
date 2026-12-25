@@ -72,24 +72,14 @@ interface Dependency { key: string; name: string; lineNo: number }
 /** Read Conda dependencies from environment.yml, leaving channels and section keys out. */
 function condaDependencies(lines: string[]): Dependency[] {
   const dependencies: Dependency[] = [];
-  let section: "channels" | "dependencies" | null = null;
+  let inDependencies = false;
   for (const [i, line] of lines.entries()) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const indent = line.length - line.trimStart().length;
-    const key = indent === 0 ? trimmed.match(/^([A-Za-z_][\w-]*)\s*:/) : null;
-    if (key) {
-      section = key[1] === "channels" ? "channels" : key[1] === "dependencies" ? "dependencies" : null;
-      continue;
-    }
-    if (section !== "dependencies") continue;
-    const item = trimmed.match(/^-\s*(.+)$/);
-    if (!item) continue;
-    const value = item[1].replace(/\s+#.*$/, "").trim();
-    if (!value || value.endsWith(":")) continue;
-    const withoutChannel = value.replace(/^[^:\s]+::/, "");
-    if (withoutChannel.includes("://") || /^[./]/.test(withoutChannel)) continue;
-    const name = withoutChannel.match(/^([A-Za-z0-9_.-]+)/)?.[1];
+    const section = line.match(/^([A-Za-z_][\w-]*)\s*:/);
+    if (section) inDependencies = section[1] === "dependencies";
+    if (!inDependencies) continue;
+    const value = line.match(/^\s*-\s+(.+)$/)?.[1].replace(/\s+#.*$/, "").trim().replace(/^(["'])(.*)\1$/, "$2").replace(/^[^:\s]+::/, "");
+    // `pip:`, pip options (`-r dev.txt`, `-e .`), paths and addresses name no package; `name @ address` does.
+    const name = value?.match(/^(\w[\w.-]*)(?=$|[\s=<>!~@;[])/)?.[1];
     if (name) dependencies.push({ key: name, name, lineNo: i + 1 });
   }
   return dependencies;

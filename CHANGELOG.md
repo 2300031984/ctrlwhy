@@ -5,6 +5,8 @@
 - **Dart, Swift, Elixir, Gradle version catalogs and NuGet central versions.** `check` notices when a package someone took
   out of `pubspec.yaml`, `Package.swift`, `mix.exs`, `libs.versions.toml` or `Directory.Packages.props` comes back.
   Thanks to [@rajumuke-dev](https://github.com/rajumuke-dev) (#24, #25, #26, #27, #28).
+- **Conda.** The same for `environment.yml`: channels, pip options and local folders are left out.
+  Thanks to [@2300031984](https://github.com/2300031984) (#35).
 - When you run Ctrl+Why from a clone in a folder of another name, connecting Claude Code twice no longer adds its hooks
   twice, and `disconnect` removes them.
 
