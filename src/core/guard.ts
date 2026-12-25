@@ -26,9 +26,10 @@ const SIGNIFICANT = (l: string) => {
 };
 // Compare code the way a formatter would leave it: spacing, quote style and trailing ; or , do not matter.
 const norm = (l: string) => l.trim().replace(/\s+/g, " ").replace(/[;,]+$/, "").replace(/'/g, '"').replace(/\s*([(){}[\],:])\s*/g, "$1");
-const MANIFEST = /(?:^|\/)(?:package\.json|requirements[^/]*\.txt|pyproject\.toml|go\.mod|Cargo\.toml|Gemfile|composer\.json|pom\.xml|build\.gradle(?:\.kts)?|[^/]+\.csproj|pubspec\.yaml|[^/]+\.versions\.toml|Directory\.Packages\.props|Package\.swift|mix\.exs)$/;
+const MANIFEST = /(?:^|\/)(?:package\.json|requirements[^/]*\.txt|pyproject\.toml|go\.mod|Cargo\.toml|Gemfile|composer\.json|pom\.xml|build\.gradle(?:\.kts)?|[^/]+\.csproj|pubspec\.yaml|[^/]+\.versions\.toml|Directory\.Packages\.props|Package\.swift|mix\.exs|environment\.ya?ml)$/;
 const NUGET = /(?:\.csproj|(?:^|\/)Directory\.Packages\.props)$/;
 const MAVEN = /(?:^|\/)pom\.xml$/;
+const CONDA = /(?:^|\/)environment\.ya?ml$/;
 
 /** The dependency a manifest line names, if it names one. */
 function depName(line: string, file: string): string | null {
@@ -67,6 +68,32 @@ function depName(line: string, file: string): string | null {
 }
 
 interface Dependency { key: string; name: string; lineNo: number }
+
+/** Read Conda dependencies from environment.yml, leaving channels and section keys out. */
+function condaDependencies(lines: string[]): Dependency[] {
+  const dependencies: Dependency[] = [];
+  let section: "channels" | "dependencies" | null = null;
+  for (const [i, line] of lines.entries()) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const indent = line.length - line.trimStart().length;
+    const key = indent === 0 ? trimmed.match(/^([A-Za-z_][\w-]*)\s*:/) : null;
+    if (key) {
+      section = key[1] === "channels" ? "channels" : key[1] === "dependencies" ? "dependencies" : null;
+      continue;
+    }
+    if (section !== "dependencies") continue;
+    const item = trimmed.match(/^-\s*(.+)$/);
+    if (!item) continue;
+    const value = item[1].replace(/\s+#.*$/, "").trim();
+    if (!value || value.endsWith(":")) continue;
+    const withoutChannel = value.replace(/^[^:\s]+::/, "");
+    if (withoutChannel.includes("://") || /^[./]/.test(withoutChannel)) continue;
+    const name = withoutChannel.match(/^([A-Za-z0-9_.-]+)/)?.[1];
+    if (name) dependencies.push({ key: name, name, lineNo: i + 1 });
+  }
+  return dependencies;
+}
 
 /** Read complete Maven dependency blocks so group and artifact identify a library together. */
 function mavenDependencies(lines: string[], addedAt?: ReadonlySet<number>): Dependency[] {
@@ -119,6 +146,7 @@ function depKey(name: string | null, file: string): string | null {
 /** The commit that took a dependency out of a manifest for the last time, if one did. */
 async function removalOf(mem: Memory, ref: string, file: string, name: string): Promise<string | null> {
   const maven = MAVEN.test(file);
+  const conda = CONDA.test(file);
   const text = file.endsWith(".json") ? `"${name}"` : name.split(":").pop()!;
   const shas = await G.touchedText(mem.root, ref, file, text, 5, NUGET.test(file));
   // A new group on the same artifact leaves its name in place, so look at the lines too. This comes second: a group is
@@ -128,6 +156,10 @@ async function removalOf(mem: Memory, ref: string, file: string, name: string): 
     if (maven) {
       const before = mavenDependencies(await G.linesAt(mem.root, `${sha}^`, file));
       const after = mavenDependencies(await G.linesAt(mem.root, sha, file));
+      if (before.some(d => d.key === name) && !after.some(d => d.key === name)) return sha;
+    } else if (conda) {
+      const before = condaDependencies(await G.linesAt(mem.root, `${sha}^`, file));
+      const after = condaDependencies(await G.linesAt(mem.root, sha, file));
       if (before.some(d => d.key === name) && !after.some(d => d.key === name)) return sha;
     } else if ((await G.removedLines(mem.root, sha, file)).some((l) => depKey(depName(l, file), file) === depKey(name, file))) return sha;
   }
@@ -191,6 +223,7 @@ export async function check(mem: Memory, o: CheckOptions = {}): Promise<CheckRep
       let had: Set<string | null>;
       let candidates: Dependency[];
       const maven = MAVEN.test(f.path);
+      const conda = CONDA.test(f.path);
       if (maven) {
         had = new Set(mavenDependencies(before).map(d => d.key));
         // Zero-context diffs can separate a coordinate from its unchanged XML tags.
@@ -198,6 +231,14 @@ export async function check(mem: Memory, o: CheckOptions = {}): Promise<CheckRep
         const after = before.filter((_, i) => !removed.has(i + 1));
         for (const [i, line] of f.added.entries()) after.splice(f.addedAt[i] - 1, 0, line);
         candidates = mavenDependencies(after, new Set(f.addedAt));
+      } else if (conda) {
+        had = new Set(condaDependencies(before).map(d => d.key));
+        // Channels and section keys are not packages, so read the whole file again with the change applied.
+        const removed = new Set(f.removedAt);
+        const after = before.filter((_, i) => !removed.has(i + 1));
+        for (const [i, line] of f.added.entries()) after.splice(f.addedAt[i] - 1, 0, line);
+        const addedAt = new Set(f.addedAt);
+        candidates = condaDependencies(after).filter(d => addedAt.has(d.lineNo));
       } else {
         had = new Set(before.map(l => depKey(depName(l, f.path), f.path)));
         candidates = f.added.flatMap((line, i) => {
