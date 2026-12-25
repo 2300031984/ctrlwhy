@@ -89,6 +89,8 @@ $ ctrlwhy check
 `npx https://ctrlwhy.web.app/ctrlwhy-0.6.0.tgz packages` lists every npm package your project removed and later put back. In 320 popular JavaScript projects,
 [1 in 11 removed packages came back](https://ctrlwhy.web.app/came-back).
 
+Nothing to install for a public repo: type its name at [ctrlwhy.web.app/came-back](https://ctrlwhy.web.app/came-back).
+
 Most reasons live in pull requests. On GitHub, set `GITHUB_TOKEN` or run `gh auth login`. On GitLab, set `GITLAB_TOKEN`
 (and `GITLAB_HOST` for your own server). Then run `ctrlwhy sync --github`.
 
